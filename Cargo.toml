@@ -204,6 +204,9 @@ path = "src/bin/fish_key_reader.rs"
 [features]
 default = ["embed-manpages", "localize-messages"]
 benchmark = []
+# Windows: link the busybox-w32 applets into fish. FISH_BUSYBOX_DIR must name a busybox-w32 tree
+# with the msvc/ build files. Needs clang, llvm-lib and llvm-rc.
+busybox = []
 embed-manpages = ["dep:fish-build-man-pages"]
 # This feature is used to enable extracting Fluent IDs from the source code for localization check.
 # For normal builds, it should be disabled.

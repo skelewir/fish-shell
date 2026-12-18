@@ -750,6 +750,14 @@ impl ExecutionContext {
             let parser = ctx.parser();
             // Determine the actual command. This may be an implicit cd.
             let external_cmd = path_try_get_path(&cmd, parser.vars());
+            // fish's own tools can come before PATH, but `command` uses PATH.
+            #[cfg(windows)]
+            let external_cmd = match crate::tools::tool_path_first(&cmd) {
+                Some(path) if statement.decoration() != StatementDecoration::Command => {
+                    crate::path::GetPathResult { err: None, path }
+                }
+                _ => external_cmd,
+            };
             let has_command = external_cmd.err.is_none();
 
             let mut path = WString::new();

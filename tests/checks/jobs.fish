@@ -16,7 +16,8 @@ sleep 0.1
 # simultaneously that causes a zombie to spawn, so limit the output only to processes started by
 # this fish instance.
 # Cygwin does not have zombies (or at least, `ps` cannot show if they are or not)
-if not __fish_is_cygwin
+# Windows has no zombies either.
+if not __fish_is_cygwin && not windows_native
     if not contains (uname) SunOS
         ps -o ppid,stat
     else

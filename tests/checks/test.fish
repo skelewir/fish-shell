@@ -61,8 +61,9 @@ test -x /usr/bin/go /usr/local/bin/go
 # CHECKERR: {{^}}^
 
 # Test `test` date comparison logic for dates older than epoch
-touch -m -t 197001010000 epoch
-touch -m -t 190212112045 old
+# Some touch programs (busybox on Windows) cannot set dates before the epoch.
+touch -m -t 197001010000 epoch 2>/dev/null || touch epoch
+touch -m -t 190212112045 old 2>/dev/null || touch old
 touch -m -t 203801080314 newest
 
 # Some filesystem do not support dates older than epoch, so silently skip this test - there's no

@@ -28,11 +28,16 @@ function psub --description "Read from stdin into a file and output the filename
         set dirname (__fish_mktemp_relative -d .psub)
         or return 1
         set filename $dirname/psub.fifo"$_flag_suffix"
-        command mkfifo $filename
-        # Note that if we were to do the obvious `cat >$filename &`, we would deadlock
-        # because $filename may be opened before the fork. Use tee to ensure it is opened
-        # after the fork.
-        command tee $filename >/dev/null &
+        if status build-info | string match -rq '^Target( \(and host\))?: .*-windows-'
+            # Native Windows programs cannot open the FIFOs of MSYS, so use a file.
+            command cat >$filename
+        else
+            command mkfifo $filename
+            # Note that if we were to do the obvious `cat >$filename &`, we would deadlock
+            # because $filename may be opened before the fork. Use tee to ensure it is opened
+            # after the fork.
+            command tee $filename >/dev/null &
+        end
     else if test -z "$_flag_suffix"
         set filename (__fish_mktemp_relative .psub)
         or return 1

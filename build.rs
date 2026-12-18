@@ -56,6 +56,10 @@ fn main() {
         }
     }
 
+    if env_var("CARGO_FEATURE_BUSYBOX").is_some() {
+        build_busybox();
+    }
+
     #[cfg(all(target_env = "gnu", target_feature = "crt-static"))]
     compile_error!(
         "Statically linking against glibc has unavoidable crashes and is unsupported. Use dynamic linking or link statically against musl."
@@ -232,4 +236,89 @@ fn get_version() -> String {
     .unwrap()
     .trim_ascii_end()
     .to_owned()
+}
+
+/// Build busybox-w32 (see its msvc/build.sh) as a library for the `busybox` feature.
+fn build_busybox() {
+    use std::process::Command;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    assert_eq!(target_os(), "windows", "the busybox feature needs Windows");
+    println!("cargo:rerun-if-env-changed=FISH_BUSYBOX_DIR");
+    let dir = std::path::PathBuf::from(
+        env_var("FISH_BUSYBOX_DIR").expect("the busybox feature needs FISH_BUSYBOX_DIR"),
+    );
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let out = std::path::PathBuf::from(env_var("OUT_DIR").unwrap()).join("busybox");
+    std::fs::create_dir_all(&out).unwrap();
+    let lines = |name: &str| -> Vec<String> {
+        std::fs::read_to_string(dir.join(name))
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    };
+    let run = |cmd: &mut Command| {
+        let status = cmd.current_dir(&dir).status().unwrap();
+        assert!(status.success(), "{cmd:?} failed");
+    };
+
+    // The same C runtime as Rust.
+    let crt_static = env_var("CARGO_CFG_TARGET_FEATURE").is_some_and(|f| f.contains("crt-static"));
+    let mut cflags = lines("msvc/cflags.txt");
+    cflags.push(format!(
+        "-fms-runtime-lib={}",
+        if crt_static { "static" } else { "dll" }
+    ));
+    let sources = lines("msvc/sources.txt");
+    let objs: Vec<_> = sources
+        .iter()
+        .map(|src| out.join(src.replace('/', "__")).with_extension("o"))
+        .collect();
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) {
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let (Some(src), Some(obj)) = (sources.get(i), objs.get(i)) else {
+                        break;
+                    };
+                    let mut cmd = Command::new("clang");
+                    cmd.args(&cflags);
+                    if src == "libbb/appletlib.c" {
+                        cmd.arg("-Dmain=busybox_entry");
+                    }
+                    run(cmd.arg("-c").arg(src).arg("-o").arg(obj));
+                }
+            });
+        }
+    });
+    // A response file: the command line would be too long.
+    let rsp = out.join("objs.rsp");
+    let quoted: Vec<_> = objs
+        .iter()
+        .map(|obj| format!("\"{}\"", obj.display()))
+        .collect();
+    std::fs::write(&rsp, quoted.join("\n")).unwrap();
+    let lib = out.join("busybox.lib");
+    run(Command::new("llvm-lib")
+        .arg(format!("/out:{}", lib.display()))
+        .arg(format!("@{}", rsp.display())));
+    println!("cargo:rustc-link-search=native={}", out.display());
+    println!("cargo:rustc-link-lib=static=busybox");
+    for lib in [
+        "ws2_32", "bcrypt", "secur32", "user32", "advapi32", "shell32", "userenv", "psapi",
+    ] {
+        println!("cargo:rustc-link-lib={lib}");
+    }
+
+    // The manifest in the resources sets the UTF-8 code page, which busybox needs.
+    let res = out.join("resources.res");
+    run(Command::new("llvm-rc")
+        .args(lines("msvc/gen/rcflags.txt"))
+        .arg("-fo")
+        .arg(&res)
+        .arg("win32/resources/resources.rc"));
+    println!("cargo:rustc-link-arg-bins={}", res.display());
 }

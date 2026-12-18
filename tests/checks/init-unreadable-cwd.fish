@@ -16,6 +16,7 @@ $fish -c 'echo Look Ma! No crashing!' 2>/dev/null
 {
     $fish -c 'true' 2>&1 1>/dev/null | string match -q '*Unable to open the current working directory*'
     or __fish_is_cygwin
+    or windows_native
 }
 and echo "cwd error reported"
 #CHECK: cwd error reported

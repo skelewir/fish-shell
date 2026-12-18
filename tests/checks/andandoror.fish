@@ -139,10 +139,10 @@ echo $status
 # CHECK: 0
 # CHECK: 0
 
-# Not cat: on Windows, fish has its own cat.
-PATH= cmp || echo cmp failed
-# CHECKERR: fish: Unknown command: cmp
+# Not cat or cmp: on Windows, fish can have its own.
+PATH= git || echo git failed
+# CHECKERR: fish: Unknown command: git
 # CHECKERR: {{.*}}/andandoror.fish (line {{\d+}}):
-# CHECKERR: {{^}}PATH= cmp || echo cmp failed
+# CHECKERR: {{^}}PATH= git || echo git failed
 # CHECKERR: {{^}}      ^~^
-# CHECK: cmp failed
+# CHECK: git failed

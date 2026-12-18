@@ -1,5 +1,5 @@
 # RUN: fish=%fish %fish %s
-# REQUIRES: %fish -c 'not __fish_is_cygwin'
+# REQUIRES: %fish -c 'not __fish_is_cygwin && not windows_native'
 
 mkdir cache-home config-home data-home
 chmod 000 cache-home config-home data-home

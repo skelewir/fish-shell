@@ -592,6 +592,8 @@ pub fn status(parser: &mut Parser, streams: &mut IoStreams, args: &mut [&wstr]) 
                         "localize-messages",
                         #[cfg(target_feature = "crt-static")]
                         "crt-static",
+                        #[cfg(feature = "busybox")]
+                        "busybox",
                     ];
                     streams.out.appendln(&str2wcstring(features.join(" ")));
                     streams.out.appendln("");

@@ -362,13 +362,20 @@ fn main() {
         } else if p == Some("fish_indent") {
             return fish_indent::main();
         }
-        // fish runs its small tools as fish.exe with their name, see src/tools.rs.
+        // fish runs its tools as fish.exe with their name, see src/tools.
         #[cfg(windows)]
         if let Some(tool) = p.and_then(|p| p.strip_suffix(".exe").or(Some(p))) {
-            if fish::tools::TOOLS.contains(&tool) {
+            if fish::tools::is_tool(&WString::from_str(tool)) {
                 let args: Vec<String> = env::args().skip(1).collect();
                 std::process::exit(fish::tools::run(tool, &args));
             }
+        }
+        // busybox starts some applets as "fish.exe --busybox APPLET".
+        #[cfg(all(windows, feature = "busybox"))]
+        if env::args().nth(1).as_deref() == Some("--busybox") {
+            let args: Vec<String> = env::args().skip(3).collect();
+            let tool = env::args().nth(2).unwrap_or_default();
+            std::process::exit(fish::tools::run(&tool, &args));
         }
     }
     PROGRAM_NAME.set(L!("fish")).unwrap();

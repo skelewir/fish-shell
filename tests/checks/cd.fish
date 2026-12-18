@@ -465,8 +465,9 @@ else
 end
 
 # Test that cd works after the current directory has been moved (issue #12700)
-if __fish_is_cygwin
-    # Not supported on Cygwin/MSYS. Satisfy the CHECK below.
+if __fish_is_cygwin || windows_native
+    # Not supported on Cygwin/MSYS, and Windows cannot move the current directory.
+    # Satisfy the CHECK below.
     echo "cd after move succeeded"
 else
     # cd is updated to the real PWD if PWD is moved.
@@ -480,7 +481,7 @@ else
 end
 # CHECK: cd after move succeeded
 
-if not __fish_is_cygwin
+if not __fish_is_cygwin && not windows_native
     # If updating to the real PWD is possible, but cd still fails, fish reports an error
     # and keeps $PWD the same.
     set tmp (mktemp -d)

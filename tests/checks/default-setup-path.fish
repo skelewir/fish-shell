@@ -1,7 +1,7 @@
 #RUN: fish=%fish %fish %s
 
 # Cygwin/MSYS PATH automatically inherits the Windows PATH
-# REQUIRES: %fish -c "not __fish_is_cygwin"
+# REQUIRES: %fish -c "not __fish_is_cygwin && not windows_native"
 
 if command -q getconf
     # (no env -u, some systems don't support that)

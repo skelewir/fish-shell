@@ -1,48 +1,20 @@
-//! Small versions of the Unix tools that fish's own functions use, so that fish works on Windows
-//! without other tools. When PATH has no such command, fish runs `fish.exe` with the name of the
-//! tool as `argv[0]`. They support the options that fish's functions use.
+//! Small versions of the Unix tools that fish's own functions use. They support the options that
+//! fish's functions use.
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
-use crate::env::config_paths::{FishPath, get_fish_path};
 use crate::prelude::*;
 use crate::wutil::{wbasename, wdirname};
 use std::fs;
 use std::io::{self, BufWriter, Read, Write};
 use std::time::SystemTime;
 
-pub const TOOLS: &[&str] = &[
+const TOOLS: &[&str] = &[
     "basename", "cat", "cut", "date", "dirname", "head", "hostname", "ls", "mkdir", "mktemp", "rm",
     "rmdir", "sort", "tail", "tee", "touch", "tr", "uname", "uniq",
 ];
 
 pub fn is_tool(name: &wstr) -> bool {
     TOOLS.iter().any(|tool| name == *tool)
-}
-
-/// The path of fish.exe, which runs the tool `cmd`.
-pub fn tool_path(cmd: &wstr) -> Option<WString> {
-    if !is_tool(cmd) {
-        return None;
-    }
-    match get_fish_path() {
-        FishPath::Absolute(path) => {
-            Some(path_from_native(&WString::from_str(&path.to_string_lossy())).into_owned())
-        }
-        FishPath::LookUpInPath => None,
-    }
-}
-
-/// Whether a program found in PATH is a Windows program with the name of a tool (like
-/// `sort`), which works differently.
-pub fn is_windows_program(path: &wstr) -> bool {
-    let Ok(root) = std::env::var("SystemRoot") else {
-        return false;
-    };
-    let root = path_from_native(&WString::from_str(&root))
-        .to_string()
-        .to_lowercase()
-        + "/";
-    path.to_string().to_lowercase().starts_with(&root)
 }
 
 type Res = Result<i32, String>;

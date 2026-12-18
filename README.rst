@@ -216,6 +216,19 @@ It has small versions of the tools that fish's own functions use most
 fish uses them when ``PATH`` has no such command, or only the different one of Windows (``sort``).
 For full tools and ``sed``, ``awk``, ``find`` and ``grep``, put them in ``PATH``, for example from Git for Windows.
 
+With the ``busybox`` feature, fish has all the applets of busybox-w32 built in, in place of the small tools.
+This needs clang, ``llvm-lib`` and ``llvm-rc`` (from LLVM) in ``PATH``,
+and a busybox-w32 source tree with the MSVC build files (``msvc/``):
+
+.. code:: shell
+
+    FISH_BUSYBOX_DIR=C:/src/busybox-w32 cargo install --locked --path . --features busybox
+
+fish runs an applet as a child process (``fish.exe --busybox APPLET ARGS...``).
+An applet comes before a command of the same name in ``PATH``; ``command NAME`` uses the one in ``PATH``.
+``BB_OVERRIDE_APPLETS`` (a list of applet names) also selects the ones in ``PATH``.
+``type`` and ``command -v`` show the command in ``PATH``, not the applet.
+
 How it works:
 
 - ``crates/winposix-{libc,nix,std}`` replace the ``libc`` and ``nix`` crates and the Unix parts of ``std``.

@@ -422,7 +422,13 @@ fn resolve_program(
     }
     let exe = metadata::find_executable(&path::to_native(posix_path));
     let ours = std::env::current_exe().ok();
-    let is_ours = ours.as_deref() == Some(std::path::Path::new(&exe));
+    // fish.exe that runs a busybox applet (argv[0] is the applet) is a native program.
+    let stem = |path: &str| {
+        let path = std::path::Path::new(path);
+        path.file_stem().map(|stem| stem.to_ascii_lowercase())
+    };
+    let is_ours = ours.as_deref() == Some(std::path::Path::new(&exe))
+        && argv.first().and_then(|name| stem(name)) == stem(&exe);
     // MSYS programs use the same paths as we do, and they do not know NUL.
     let posix_paths = is_ours || is_msys_program(&exe);
     let program = |is_batch, args: Vec<String>| Program {
