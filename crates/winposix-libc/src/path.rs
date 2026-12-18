@@ -1,30 +1,25 @@
-//! Translation between the POSIX-style paths which fish uses and native Windows paths.
+//! Translation between the paths which fish uses and native Windows paths.
 //!
-//! | fish                | Windows                                              |
-//! |---------------------|------------------------------------------------------|
-//! | `/c/dir/file`       | `C:\dir\file`                                        |
-//! | `C:/dir`, `C:\dir`  | accepted too, also behind a prefix (`/c/cwd/C:/dir`) |
-//! | `//server/share`    | `\\server\share`                                     |
-//! | `/`                 | a virtual directory which lists the drives           |
-//! | `/tmp`              | the user's temporary directory                       |
-//! | `/dev/null`         | `NUL`                                                |
-//! | `/usr`, `/etc`, …   | as for the MSYS tools in `PATH` (`/bin` is `/usr/bin`) |
-//! |                     | or else below the directory of the fish executable   |
+//! fish shows native paths with forward slashes (`C:/dir`). As input, it also accepts the forms
+//! which Windows and the MSYS tools print:
+//!
+//! | input                 | Windows                                                  |
+//! |-----------------------|----------------------------------------------------------|
+//! | `C:/dir`, `C:\dir`    | `C:\dir`, also behind a prefix (`C:/cwd/D:/dir`)          |
+//! | `/c/dir`              | `C:\dir`                                                 |
+//! | `//server/share`      | `\\server\share`                                         |
+//! | `/dev/null`           | `NUL`                                                    |
+//! | `/tmp`                | the user's temporary directory, as for the MSYS tools    |
+//! | `/usr`, `/etc`, …     | below the root of the MSYS tools in `PATH` (`/bin` is `/usr/bin`) |
+//! | other `/dir`          | `\dir` on the drive of the current directory              |
 use std::{borrow::Cow, ffi::CStr, sync::LazyLock};
-use windows_sys::Win32::Storage::FileSystem::{
-    GetFullPathNameW, GetLongPathNameW, GetShortPathNameW, GetTempPathW,
+use windows_sys::Win32::{
+    Storage::FileSystem::{GetFullPathNameW, GetTempPathW},
+    System::Environment::GetCurrentDirectoryW,
 };
 
-/// The directory of the running executable; absolute paths without a drive live below it.
-static EXE_DIR: LazyLock<String> = LazyLock::new(|| {
-    std::env::current_exe()
-        .ok()
-        .and_then(|p| Some(p.parent()?.to_str()?.trim_start_matches(r"\\?\").to_owned()))
-        .unwrap_or_else(|| "C:".to_owned())
-});
-
 /// The root directory of the MSYS tools in PATH, like those of Git for Windows. Using the same
-/// paths as these tools makes `/bin/sh` work.
+/// paths as these tools makes `/bin/sh` and their output work.
 static MSYS_ROOT: LazyLock<Option<String>> = LazyLock::new(|| {
     let path = std::env::var("PATH").ok()?;
     let dir = path
@@ -46,20 +41,6 @@ static TEMP_DIR: LazyLock<String> = LazyLock::new(|| {
         .to_owned()
 });
 
-/// The long and the short (8.3) form of [`TEMP_DIR`]: other programs use either.
-static TEMP_DIR_FORMS: LazyLock<[String; 2]> = LazyLock::new(|| {
-    let temp = wide(&TEMP_DIR);
-    let convert = |f: unsafe extern "system" fn(*const u16, *mut u16, u32) -> u32| {
-        let mut buf = [0u16; 1024];
-        let len = unsafe { f(temp.as_ptr(), buf.as_mut_ptr(), buf.len() as u32) } as usize;
-        if len == 0 || len >= buf.len() {
-            return TEMP_DIR.clone();
-        }
-        String::from_utf16_lossy(&buf[..len])
-    };
-    [convert(GetLongPathNameW), convert(GetShortPathNameW)]
-});
-
 fn is_sep(b: u8) -> bool {
     b == b'/' || b == b'\\'
 }
@@ -70,10 +51,6 @@ fn has_drive(s: &[u8]) -> bool {
         && s[0].is_ascii_alphabetic()
         && s[1] == b':'
         && s.get(2).is_none_or(|&b| is_sep(b))
-}
-
-pub fn is_root(path: &str) -> bool {
-    !path.is_empty() && path.bytes().all(|b| b == b'/')
 }
 
 /// Translate a path to its native form. Relative paths remain relative.
@@ -89,9 +66,6 @@ pub fn to_native(path: &str) -> String {
             res.push('\\');
         }
         return res;
-    }
-    if is_root(path) && path.len() != 2 {
-        return system_drive() + "\\";
     }
     if path.starts_with("//") && !path.starts_with("///") || path.starts_with(r"\\") {
         return path.replace('/', "\\");
@@ -115,10 +89,23 @@ pub fn to_native(path: &str) -> String {
         "dev" if tail == "\\null" => "NUL".to_owned(),
         _ => match &*MSYS_ROOT {
             Some(root) if first == "bin" => root.clone() + r"\usr\bin" + &tail,
-            Some(root) => root.clone() + "\\" + first + &tail,
-            None => EXE_DIR.clone() + "\\" + first + &tail,
+            Some(root) if !first.is_empty() && std::path::Path::new(root).join(first).exists() => {
+                root.clone() + "\\" + first + &tail
+            }
+            _ => current_drive() + "\\" + rest.trim_end_matches(['/', '\\']).replace('/', "\\").as_str(),
         },
     }
+}
+
+/// The drive of the current directory, like `C:`, or the share of a UNC path.
+fn current_drive() -> String {
+    let mut buf = [0u16; 1024];
+    let len = unsafe { GetCurrentDirectoryW(buf.len() as u32, buf.as_mut_ptr()) } as usize;
+    let cwd = String::from_utf16_lossy(&buf[..len.min(buf.len())]);
+    if has_drive(cwd.as_bytes()) {
+        return cwd[..2].to_ascii_uppercase();
+    }
+    std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned())
 }
 
 /// Like [`to_native`], as a nul-terminated wide string which is good for Win32 calls.
@@ -157,28 +144,7 @@ pub fn cstr(path: &CStr) -> Cow<'_, str> {
     path.to_string_lossy()
 }
 
-/// The reverse of the MSYS mapping in [`to_native`], for paths with forward slashes.
-fn from_msys_root(path: &str) -> Option<&str> {
-    let rest = strip_prefix_ignore_case(path, MSYS_ROOT.as_deref()?)?;
-    let first = rest.strip_prefix('/')?.split('/').next()?;
-    // Native \bin is not our /bin, and single letters are drives.
-    (first.len() > 1 && !matches!(first, "bin" | "tmp" | "dev")).then(|| rest.trim_end_matches('/'))
-}
-
-/// Strips a native prefix from a path with forward slashes.
-fn strip_prefix_ignore_case<'a>(path: &'a str, native_prefix: &str) -> Option<&'a str> {
-    let start = path.get(..native_prefix.len())?;
-    start
-        .replace('/', "\\")
-        .eq_ignore_ascii_case(native_prefix)
-        .then(|| &path[native_prefix.len()..])
-}
-
-fn system_drive() -> String {
-    std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_owned())
-}
-
-/// Translate a native path to fish's form.
+/// Translate a native path to fish's form: `C:\dir` becomes `C:/dir`.
 pub fn from_native(path: &str) -> String {
     let path = path.replace('\\', "/");
     let path = if let Some(unc) = path.strip_prefix("//?/UNC/") {
@@ -189,18 +155,22 @@ pub fn from_native(path: &str) -> String {
     if !has_drive(path.as_bytes()) {
         return path;
     }
-    if let Some(posix) = from_msys_root(&path) {
-        return posix.to_owned();
-    }
-    for temp in TEMP_DIR_FORMS.iter() {
-        if let Some(rest) = strip_prefix_ignore_case(&path, temp) {
-            if rest.is_empty() || rest.starts_with('/') {
-                return format!("/tmp{}", rest.trim_end_matches('/'));
-            }
-        }
-    }
     let tail = path[2..].trim_end_matches('/');
-    format!("/{}{}", path[..1].to_ascii_lowercase(), tail)
+    format!("{}:/{}", path[..1].to_ascii_uppercase(), tail.trim_start_matches('/'))
+}
+
+/// Translate any path that fish accepts as input to the form that fish shows.
+pub fn canonical(path: &str) -> String {
+    let bytes = path.as_bytes();
+    if has_drive(bytes) && !path.contains('\\') {
+        // Already in our form; keep trailing slashes.
+        return path[..1].to_ascii_uppercase() + &path[1..];
+    }
+    if bytes.first() == Some(&b'/') || path.contains('\\') {
+        from_native(&to_native(path))
+    } else {
+        path.to_owned()
+    }
 }
 
 pub fn from_native_wide(path: &[u16]) -> String {
@@ -258,31 +228,48 @@ pub fn env_from_native(name: &str, value: &str) -> Option<String> {
         let parts: Vec<_> = value
             .split(';')
             .filter(|s| !s.is_empty())
-            .map(|s| from_native(s.trim_matches('"')))
+            .map(|s| canonical(s.trim_matches('"')))
             .collect();
         return Some(parts.join(":"));
     }
     let is_path = matches!(name, "HOME" | "PWD" | "OLDPWD" | "TMPDIR" | "SHELL")
         || name.starts_with("XDG_") && name.ends_with("_HOME");
-    (is_path && has_drive(value.as_bytes())).then(|| from_native(value))
+    let bytes = value.as_bytes();
+    (is_path && (has_drive(bytes) || bytes.first() == Some(&b'/'))).then(|| canonical(value))
+}
+
+/// Split a list like `C:/a:/c/b` at the colons that do not belong to a drive.
+fn split_list(value: &str) -> Vec<&str> {
+    let mut parts = vec![];
+    let mut start = 0;
+    for (i, b) in value.bytes().enumerate() {
+        if b == b':' && !(i == start + 1 && has_drive(&value.as_bytes()[start..])) {
+            parts.push(&value[start..i]);
+            start = i + 1;
+        }
+    }
+    parts.push(&value[start..]);
+    parts
 }
 
 /// Translate the value of an exported variable for use by a child process.
 pub fn env_to_native<'a>(name: &str, value: &'a str) -> Cow<'a, str> {
     if name == "PATH" {
-        let parts: Vec<_> = value
-            .split(':')
+        let parts: Vec<_> = split_list(value)
+            .into_iter()
             .filter(|s| !s.is_empty())
             .map(to_native)
             .collect();
         return parts.join(";").into();
     }
     // Only touch values that consist of nothing but absolute paths.
-    if value.is_empty() || !value.split(':').all(is_drive_path) {
+    let parts = split_list(value);
+    let is_abs = |s: &&str| is_drive_path(s) || has_drive(s.as_bytes());
+    if value.is_empty() || !parts.iter().all(is_abs) || parts.len() == 1 && !is_drive_path(value) {
         return value.into();
     }
-    let parts: Vec<_> = value
-        .split(':')
+    let parts: Vec<_> = parts
+        .into_iter()
         .map(|s| to_native(s).replace('\\', "/"))
         .collect();
     parts.join(";").into()
@@ -309,11 +296,16 @@ mod tests {
 
     #[test]
     fn test_from_native() {
-        assert_eq!(from_native(r"C:\Users\me"), "/c/Users/me");
-        assert_eq!(from_native(r"C:\"), "/c");
-        assert_eq!(from_native(r"\\?\C:\x"), "/c/x");
+        assert_eq!(from_native(r"C:\Users\me\"), "C:/Users/me");
+        assert_eq!(from_native(r"c:\"), "C:/");
+        assert_eq!(from_native("C:"), "C:/");
+        assert_eq!(from_native(r"\\?\C:\x"), "C:/x");
         assert_eq!(from_native(r"\\?\UNC\srv\x"), "//srv/x");
         assert_eq!(from_native(r"a\b"), "a/b");
+        assert_eq!(canonical("/c/x"), "C:/x");
+        assert_eq!(canonical(r"C:\x"), "C:/x");
+        assert_eq!(canonical("a/b"), "a/b");
+        assert_eq!(canonical("/"), current_drive() + "/");
     }
 
     #[test]
@@ -324,10 +316,14 @@ mod tests {
         assert_eq!(arg_to_native("/c"), "/c"); // cmd
         assert_eq!(
             env_from_native("PATH", r"C:\a;D:\b\").as_deref(),
-            Some("/c/a:/d/b")
+            Some("C:/a:D:/b")
         );
         assert_eq!(env_to_native("PATH", "/c/a:/d/b"), r"C:\a;D:\b");
+        assert_eq!(env_to_native("PATH", "C:/a:D:/b"), r"C:\a;D:\b");
         assert_eq!(env_to_native("X", "/c/a"), "C:/a");
+        assert_eq!(env_to_native("X", "C:/a"), "C:/a");
+        assert_eq!(env_to_native("X", "C:/a:D:/b"), "C:/a;D:/b");
         assert_eq!(env_to_native("X", "a:b"), "a:b");
+        assert_eq!(split_list("C:/a:bb:/c/d:"), ["C:/a", "bb", "/c/d", ""]);
     }
 }

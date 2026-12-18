@@ -217,13 +217,14 @@ How it works:
 
 - ``crates/winposix-{libc,nix,std}`` replace the ``libc`` and ``nix`` crates and the Unix parts of ``std``.
   They use the Universal CRT where possible, otherwise Win32.
-- Inside fish, ``C:\dir`` is ``/c/dir``. Both forms, and ``C:/dir``, are accepted.
-  ``src/native.rs`` converts paths that come from variables and other programs.
-- ``/tmp`` is the user's temporary directory.
-  ``/usr``, ``/bin`` and ``/etc`` are those of the MSYS tools in ``PATH`` (Git for Windows has them),
-  so ``/bin/sh`` works.
-- Native programs get Windows paths in their arguments and in path variables.
-  MSYS programs understand fish's paths, so they get them unchanged.
+- fish shows Windows paths with forward slashes: ``C:/dir``. ``/`` is the root of the current drive.
+- As input, fish also accepts ``C:\dir`` and the paths that MSYS tools print:
+  ``/c/dir``, ``/tmp`` (the user's temporary directory), and ``/usr``, ``/bin`` and ``/etc``
+  of the MSYS tools in ``PATH`` (Git for Windows has them), so ``/bin/sh`` works.
+  ``src/native.rs`` converts such paths when fish uses them.
+- ``/dev/null`` is ``NUL``.
+- Native programs get ``/c/dir`` and ``/dev/null`` arguments as Windows paths, and Windows lists in path variables.
+  MSYS programs understand all these forms, so they get their arguments unchanged.
 - ``kill`` is a builtin, because other ``kill`` commands do not know the process IDs of fish.
 
 Limitations:

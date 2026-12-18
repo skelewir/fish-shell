@@ -7,19 +7,41 @@
 use crate::{env::PATH_ARRAY_SEP, prelude::*};
 use std::borrow::Cow;
 
-/// Convert `C:\dir` and `C:/dir` to `/c/dir`, `\\server\share` to `//server/share`, and `a\b` to
-/// `a/b`.
+/// Convert `C:\dir` and `/c/dir` to `C:/dir`, `/dir` to `C:/dir` on the current drive,
+/// `\\server\share` to `//server/share`, and `a\b` to `a/b`.
 pub fn path_from_native(path: &wstr) -> Cow<'_, wstr> {
     #[cfg(windows)]
-    if path.contains('\\') || has_drive(path) {
-        let mut res = WString::from_str(&libc::path::from_native(&path.to_string()));
+    if path.contains('\\') || path.starts_with('/') || has_drive(path) {
+        let mut res = WString::from_str(&libc::path::canonical(&path.to_string()));
         // This matters for completions.
-        if path.ends_with('/') || path.ends_with('\\') {
+        if (path.ends_with('/') || path.ends_with('\\')) && !res.ends_with('/') {
             res.push('/');
         }
         return Cow::Owned(res);
     }
     Cow::Borrowed(path)
+}
+
+/// The length of the root of an absolute path: `/` or, on Windows, `C:/`. 0 for other paths.
+pub fn root_len(path: &wstr) -> usize {
+    #[cfg(windows)]
+    if has_drive(path) {
+        return path.len().min(3);
+    }
+    usize::from(path.as_char_slice().first() == Some(&'/'))
+}
+
+pub fn is_absolute(path: &wstr) -> bool {
+    root_len(path) > 0
+}
+
+/// Split `C:/dir` into `C:` and `/dir`. Without a drive, the first part is empty.
+pub fn split_drive(path: &wstr) -> (&wstr, &wstr) {
+    #[cfg(windows)]
+    if has_drive(path) {
+        return (path.slice_to(2), path.slice_from(2));
+    }
+    (L!(""), path)
 }
 
 /// Split the value of a path variable. The native separator is `;`, because of drive letters.
@@ -76,14 +98,17 @@ mod tests {
     #[test]
     fn test_path_from_native() {
         let convert = |s: &str| path_from_native(&WString::from_str(s)).to_string();
-        assert_eq!(convert(r"C:\dir\file"), "/c/dir/file");
-        assert_eq!(convert("C:/dir"), "/c/dir");
-        assert_eq!(convert("C:"), "/c");
-        assert_eq!(convert(r"C:\"), "/c/");
-        assert_eq!(convert(r"C:\dir\"), "/c/dir/");
+        assert_eq!(convert(r"C:\dir\file"), "C:/dir/file");
+        assert_eq!(convert("c:/dir"), "C:/dir");
+        assert_eq!(convert("C:"), "C:/");
+        assert_eq!(convert(r"C:\"), "C:/");
+        assert_eq!(convert(r"C:\dir\"), "C:/dir/");
         assert_eq!(convert(r"\\server\share"), "//server/share");
         assert_eq!(convert(r"a\b"), "a/b");
-        assert_eq!(convert("/c/dir"), "/c/dir");
+        assert_eq!(convert("/c/dir"), "C:/dir");
+        assert_eq!(root_len(L!("C:/x")), 3);
+        assert_eq!(root_len(L!("/x")), 1);
+        assert_eq!(root_len(L!("x")), 0);
         assert_eq!(convert("http://host"), "http://host");
         assert_eq!(convert("host:/dir"), "host:/dir");
     }
@@ -94,9 +119,9 @@ mod tests {
             let parts = split_path_list(&WString::from_str(s));
             parts.iter().map(|s| s.to_string()).collect()
         };
-        assert_eq!(split(r"C:\a;D:\b c;"), ["/c/a", "/d/b c"]);
-        assert_eq!(split("C:/a"), ["/c/a"]);
-        assert_eq!(split(r"/c/x:C:\a:/d/b"), ["/c/x", "/c/a", "/d/b"]);
+        assert_eq!(split(r"C:\a;D:\b c;"), ["C:/a", "D:/b c"]);
+        assert_eq!(split("C:/a"), ["C:/a"]);
+        assert_eq!(split(r"/c/x:C:\a:/d/b"), ["C:/x", "C:/a", "D:/b"]);
         assert_eq!(split("/c/a:/d/b"), ["/c/a", "/d/b"]);
         assert_eq!(split("a:b:"), ["a", "b", ""]);
     }

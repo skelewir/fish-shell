@@ -336,7 +336,7 @@ pub fn path_get_cdpath(dir: &wstr, wd: &wstr, vars: &dyn Environment) -> Option<
 pub fn path_apply_cdpath(dir: &wstr, wd: &wstr, env_vars: &dyn Environment) -> Vec<WString> {
     let dir: &wstr = &path_from_native(dir);
     let mut paths = vec![];
-    if dir.chars().next() == Some('/') {
+    if is_absolute(dir) {
         // Absolute path.
         paths.push(dir.to_owned());
     } else if dir.starts_with(L!("./"))
@@ -356,7 +356,7 @@ pub fn path_apply_cdpath(dir: &wstr, wd: &wstr, env_vars: &dyn Environment) -> V
         for path in cdpathsv {
             let mut abspath = WString::new();
             // We want to return an absolute path (see issue 6220)
-            if ![Some('/'), Some('~')].contains(&path.chars().next()) {
+            if !is_absolute(&path) && path.chars().next() != Some('~') {
                 abspath = wd.to_owned();
 
                 // Do not add a second slash if `wd` already ends with one
@@ -389,7 +389,7 @@ pub fn path_as_implicit_cd(path: &wstr, wd: &wstr, vars: &dyn Environment) -> Op
     let mut exp_path = path.to_owned();
     expand_tilde(&mut exp_path, vars);
     let exp_path: &wstr = &path_from_native(&exp_path);
-    if exp_path.starts_with(L!("/"))
+    if is_absolute(exp_path)
         || exp_path.starts_with(L!("./"))
         || exp_path.starts_with(L!("../"))
         || exp_path.ends_with(L!("/"))
@@ -421,7 +421,8 @@ pub fn path_make_canonical(path: &mut WString) {
         written += 1;
         prev_was_slash = is_slash;
     }
-    if written > 1 {
+    // Keep the slash of a root like `C:/`.
+    if written > 1 && written != crate::native::root_len(path) {
         path.truncate(written - usize::from(prev_was_slash));
     }
 }
@@ -516,7 +517,7 @@ pub fn path_apply_working_directory(path: &wstr, working_directory: &wstr) -> WS
 
     // We're going to make sure that if we want to prepend the wd, that the string has no leading
     // "/".
-    let prepend_wd = path.char_at(0) != '/' && path.char_at(0) != HOME_DIRECTORY;
+    let prepend_wd = !is_absolute(path) && path.char_at(0) != HOME_DIRECTORY;
 
     if !prepend_wd {
         // No need to prepend the wd, so just return the path we were given.
@@ -834,13 +835,14 @@ mod tests {
             path_apply_working_directory(L!("abc/"), L!("/def/")),
             L!("/def/abc/")
         );
+        // On Windows, an absolute path gets a drive.
         assert_eq!(
             path_apply_working_directory(L!("/abc/"), L!("/def/")),
-            L!("/abc/")
+            path_from_native(L!("/abc/"))
         );
         assert_eq!(
             path_apply_working_directory(L!("/abc"), L!("/def/")),
-            L!("/abc")
+            path_from_native(L!("/abc"))
         );
         assert!(path_apply_working_directory(L!(""), L!("/def/")).is_empty());
         assert_eq!(path_apply_working_directory(L!("abc"), L!("")), L!("abc"));

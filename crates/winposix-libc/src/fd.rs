@@ -37,8 +37,6 @@ const O_BINARY: c_int = 0x8000;
 #[derive(Default)]
 pub(crate) struct FdInfo {
     nonblocking: bool,
-    /// Whether this is the virtual directory "/".
-    pub is_root: bool,
     /// Lock file which represents a flock() on this fd.
     lock: Option<usize>,
 }
@@ -200,7 +198,6 @@ pub fn open_path(posix_path: &str, flags: c_int) -> c_int {
         with_info(fd, |info| {
             *info = FdInfo {
                 nonblocking: flags & O_NONBLOCK != 0,
-                is_root: path::is_root(posix_path),
                 lock: None,
             }
         });
@@ -235,13 +232,7 @@ fn dup_min(fd: c_int, min: c_int, cloexec: bool) -> c_int {
         unsafe { sys::_close(fd) };
     }
     if res >= 0 {
-        let is_root = with_info(fd, |info| info.is_root);
-        with_info(res, |info| {
-            *info = FdInfo {
-                is_root,
-                ..Default::default()
-            }
-        });
+        with_info(res, |info| *info = FdInfo::default());
     }
     res
 }
@@ -371,7 +362,7 @@ pub unsafe fn access(path: *const c_char, mode: c_int) -> c_int {
     }
     // The mode does not reflect ACLs, so try to open it for writing.
     let is_dir = st.st_mode & S_IFMT == S_IFDIR;
-    if mode & (W_OK | R_OK) != 0 && st.st_mode & S_IFMT != S_IFCHR && !path::is_root(&path) {
+    if mode & (W_OK | R_OK) != 0 && st.st_mode & S_IFMT != S_IFCHR {
         let wide = path::to_wide(&path);
         let wanted = match (mode & W_OK != 0, is_dir) {
             (true, true) => FILE_ADD_FILE,

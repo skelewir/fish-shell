@@ -12,11 +12,11 @@ cd $tmp
 # resolve CDPATH (issue 6220)
 begin
     mkdir -p x
-    # CHECK: /{{.*}}/x
+    # CHECK: {{(?:[A-Z]:)?}}/{{.*}}{{(?:[A-Z]:)?}}/x
     cd x
     pwd
 
-    # CHECK: /{{.*}}/x
+    # CHECK: {{(?:[A-Z]:)?}}/{{.*}}{{(?:[A-Z]:)?}}/x
     set -lx CDPATH ..
     cd x
     pwd
@@ -267,7 +267,7 @@ cd $old_path
 cd /(string split --no-empty -f 1 / (pwd))
 cd ..
 pwd
-#CHECK: /
+#CHECK: {{(?:[A-Z]:)?}}/
 
 # cd back before removing the test directory again.
 cd $oldpwd
@@ -280,17 +280,17 @@ function __fish_test_changed_pwd --on-variable PWD
 end
 cd /
 functions --erase __fish_test_changed_pwd
-#CHECK: Changed to /
+#CHECK: Changed to {{(?:[A-Z]:)?}}/
 
 # Verify that cds don't stomp on each other.
 function __fish_test_thrash_cd
     set -l dir (mktemp -d)
-    # On Windows, fish shows the TEMP directory as /tmp, but MSYS pwd -P does not.
-    set -l pwd_flags
-    windows_native && set pwd_flags -L
     cd $dir
     for i in (seq 50)
-        test (command pwd $pwd_flags) = $dir
+        set -l pwd (command pwd)
+        # On Windows, MSYS pwd prints its own form of the path.
+        windows_native && set pwd (path resolve $pwd)
+        test $pwd = $dir
         and test $PWD = $dir
         or echo "cd test failed" 1>&2
         sleep .002
@@ -359,7 +359,7 @@ begin
     mkdir -p foo/bar/muf
     set -lx CDPATH foo/bar
     cd muf
-    echo $PWD | grep -q ^/ && echo '$PWD is absolute'
+    echo $PWD | grep -qE '^(/|[A-Z]:/)' && echo '$PWD is absolute'
     # CHECK: $PWD is absolute
     cd ../../..
 end
@@ -457,7 +457,12 @@ end
 # a path has a special meaning (e.g. Windows would fail trying to access a server
 # named "bin")
 cd /
-cd bin
+if windows_native
+    # The root of a drive has no bin.
+    cd Windows
+else
+    cd bin
+end
 
 # Test that cd works after the current directory has been moved (issue #12700)
 if __fish_is_cygwin

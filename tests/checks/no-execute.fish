@@ -25,10 +25,10 @@ echo $status
 
 echo "begin" > broken
 $fish -n $PWD/broken
-#CHECKERR: /{{.*}}broken (line 1): Missing end to balance this begin
+#CHECKERR: {{(?:[A-Z]:)?}}/{{.*}}broken (line 1): Missing end to balance this begin
 #CHECKERR: {{^}}begin
 #CHECKERR: {{^}}^~~~^
-#CHECKERR: warning: Error while reading file /{{.*}}broken
+#CHECKERR: warning: Error while reading file {{(?:[A-Z]:)?}}/{{.*}}broken
 
 rm broken
 

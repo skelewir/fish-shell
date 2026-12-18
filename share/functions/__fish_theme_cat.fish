@@ -7,7 +7,7 @@ function __fish_theme_cat -a theme_name
         return 1
     end
     set -l theme_data (
-        if string match -q '/*' -- $theme_path
+        if string match -qr '^(/|[A-Za-z]:/)' -- $theme_path
             command cat $theme_path
         else
             status get-file $theme_path

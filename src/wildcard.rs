@@ -867,7 +867,7 @@ mod expander {
         //
         // The result does not have a leading slash, but does have a trailing slash if non-empty.
         fn descend_unique_hierarchy(&mut self, start_point: &mut WString) -> WString {
-            assert!(!start_point.is_empty() && start_point.starts_with('/'));
+            assert!(is_absolute(start_point));
 
             let mut unique_hierarchy = WString::new();
             let abs_unique_hierarchy = start_point;
@@ -1055,8 +1055,9 @@ pub fn wildcard_expand_string<'closure>(
     // Check for a leading slash. If we find one, we have an absolute path: the prefix is empty, the
     // base dir is /, and the wildcard is the remainder. If we don't find one, the prefix is the
     // working directory, the base dir is empty.
-    let (prefix, base_dir, effective_wc) = if wc.starts_with(L!("/")) {
-        (L!(""), L!("/"), wc.slice_from(1))
+    let root_len = crate::native::root_len(wc);
+    let (prefix, base_dir, effective_wc) = if root_len > 0 {
+        (L!(""), wc.slice_to(root_len), wc.slice_from(root_len))
     } else {
         (working_directory, L!(""), wc)
     };

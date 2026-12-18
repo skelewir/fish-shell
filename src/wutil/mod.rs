@@ -106,7 +106,8 @@ pub fn wrealpath(pathname: &wstr) -> io::Result<WString> {
     let mut narrow_path: Vec<u8> = wcs2zstring(pathname).into();
 
     // Strip trailing slashes. This is treats "/a//" as equivalent to "/a" if /a is a non-directory.
-    while narrow_path.len() > 1 && narrow_path[narrow_path.len() - 1] == b'/' {
+    let root_len = crate::native::root_len(pathname).max(1);
+    while narrow_path.len() > root_len && narrow_path[narrow_path.len() - 1] == b'/' {
         narrow_path.pop();
     }
 
@@ -118,7 +119,7 @@ pub fn wrealpath(pathname: &wstr) -> io::Result<WString> {
         // Check if everything up to the last path component is valid.
         let pathsep_idx = narrow_path.iter().rposition(|&c| c == b'/');
 
-        if pathsep_idx == Some(0) {
+        if pathsep_idx.map(|idx| idx + 1) == Some(root_len) {
             // If the only pathsep is the first character then it's an absolute path with a
             // single path component and thus doesn't need conversion.
             narrow_path
@@ -137,7 +138,7 @@ pub fn wrealpath(pathname: &wstr) -> io::Result<WString> {
             let mut real_path = narrow_result.into_os_string().into_vec();
 
             // This test is to deal with cases such as /../../x => //x.
-            if real_path.len() > 1 {
+            if real_path.last() != Some(&b'/') {
                 real_path.push(b'/');
             }
 
@@ -155,6 +156,11 @@ pub fn wrealpath(pathname: &wstr) -> io::Result<WString> {
 /// 2. .. goes up a level.
 /// 3. Remove /./ in the middle.
 pub fn normalize_path(path: &wstr, allow_leading_double_slashes: bool) -> WString {
+    // A drive is the root of the rest.
+    let (drive, path) = crate::native::split_drive(path);
+    if !drive.is_empty() && path.is_empty() {
+        return drive.to_owned();
+    }
     // Count the leading slashes.
     let sep = '/';
     let mut leading_slashes: usize = 0;
@@ -198,6 +204,9 @@ pub fn normalize_path(path: &wstr, allow_leading_double_slashes: bool) -> WStrin
     if result.is_empty() {
         result.push('.');
     }
+    if !drive.is_empty() {
+        result.insert_utfstr(0, drive);
+    }
     result
 }
 
@@ -211,18 +220,19 @@ pub fn path_normalize_for_cd(wd: &wstr, path: &wstr) -> WString {
     // Fast paths.
     const SEP: char = '/';
     assert!(
-        wd.as_char_slice().first() == Some(&'/') && wd.as_char_slice().last() == Some(&'/'),
-        "Invalid working directory, it must start and end with /"
+        crate::native::is_absolute(wd) && wd.as_char_slice().last() == Some(&'/'),
+        "Invalid working directory, it must be absolute and end with /"
     );
     if path.is_empty() {
         return wd.to_owned();
-    } else if path.as_char_slice().first() == Some(&SEP) {
+    } else if crate::native::is_absolute(path) {
         return path.to_owned();
     } else if path.as_char_slice().first() != Some(&'.') {
         return wd.to_owned() + path;
     }
 
     // Split our strings by the sep.
+    let (drive, wd) = crate::native::split_drive(wd);
     let mut wd_comps: VecDeque<_> = wd
         .split(SEP)
         // Remove empty segments from wd_comps, especially leading/trailing empties.
@@ -245,13 +255,12 @@ pub fn path_normalize_for_cd(wd: &wstr, path: &wstr) -> WString {
     // Append un-erased elements to wd_comps and join them, prepending with a leading /
     let mut paths = wd_comps;
     paths.extend(path_comps);
-    let mut result =
-        WString::with_capacity(paths.iter().fold(paths.len() + 1, |sum, s| sum + s.len()));
+    let mut result = drive.to_owned();
     for p in paths.iter() {
         result.push(SEP);
         result.push_utfstr(*p);
     }
-    if result.is_empty() {
+    if result.len() == drive.len() {
         result.push(SEP);
     }
     result
@@ -262,6 +271,12 @@ pub fn wdirname(mut path: &wstr) -> &wstr {
     // Do not use system-provided dirname (#7837).
     // On Mac it's not thread safe, and will error for paths exceeding PATH_MAX.
     // This follows OpenGroup dirname recipe.
+
+    // A drive is the root of the rest.
+    let (drive, rest) = crate::native::split_drive(path);
+    if !drive.is_empty() && rest.starts_with('/') {
+        return path.slice_to(drive.len() + wdirname(rest).len());
+    }
 
     // 1: Double-slash stays.
     if path == "//" {

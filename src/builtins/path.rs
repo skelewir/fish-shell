@@ -629,7 +629,7 @@ fn path_resolve(parser: &mut Parser, streams: &mut IoStreams, args: &mut [&wstr]
                 // We go up until we find something that works.
                 let mut next = arg;
                 // First add $PWD if we're relative
-                if !next.is_empty() && next.char_at(0) != '/' {
+                if !next.is_empty() && !is_absolute(&next) {
                     next = Cow::Owned(path_apply_working_directory(
                         &next,
                         &parser.vars().get_pwd_slash(),
@@ -638,7 +638,7 @@ fn path_resolve(parser: &mut Parser, streams: &mut IoStreams, args: &mut [&wstr]
                 let mut next: &wstr = &next;
                 let mut rest = wbasename(next).to_owned();
                 let mut real = None;
-                while !next.is_empty() && next != "/" {
+                while !next.is_empty() && next.len() != crate::native::root_len(next) {
                     next = wdirname(next);
                     real = wrealpath(next).ok();
                     if let Some(ref mut real) = real {

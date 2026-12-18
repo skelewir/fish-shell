@@ -110,7 +110,7 @@ type fish_mode_prompt
 
 fish_config theme choose non-existent-theme1
 # CHECKERR: No such theme: non-existent-theme1
-# CHECKERR: Searched {{/\S* (/\S*|and `status list-files themes`)}}
+# CHECKERR: Searched {{(?:[A-Z]:)?/\S* (/\S*|and `status list-files themes`)}}
 
 # This still demos the current theme.
 fish_config theme show non-existent-theme2
@@ -171,7 +171,7 @@ fish_config theme show | grep -E 'default-rgb|base16-default|custom-from-usercon
 status get-file themes/none.theme >$__fish_config_dir/themes/default.theme
 fish_config theme show default ayu | grep -E 'default|ayu.*dark' -A1
 # CHECK: {{\x1b\[m}}{{\x1b\[4m}}default (unknown color theme){{\x1b\[m}}
-# CHECK: /bright/vixens{{.*}}
+# CHECK: {{(?:[A-Z]:)?}}/bright/vixens{{.*}}
 # CHECK: --
 # CHECK: {{\x1b\[m}}{{\x1b\[4m}}ayu (dark color theme){{\x1b\[m}}
 # CHECK: {{.*}}/bright/vixens{{.*}}

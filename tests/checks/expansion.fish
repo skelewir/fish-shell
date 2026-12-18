@@ -349,9 +349,9 @@ command -h
 #CHECKERR: Documentation for command
 
 echo {~,asdf}
-# CHECK: /{{.*}} asdf
+# CHECK: {{(?:[A-Z]:)?}}/{{.*}} asdf
 echo {asdf,~}
-# CHECK: asdf /{{.*}}
+# CHECK: asdf {{(?:[A-Z]:)?}}/{{.*}}
 echo {~}
 # CHECK: {~}
 

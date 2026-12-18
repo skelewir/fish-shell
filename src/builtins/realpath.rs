@@ -93,7 +93,7 @@ pub fn realpath(parser: &mut Parser, streams: &mut IoStreams, args: &mut [&wstr]
 
             match realpwd {
                 Ok(realpwd) => {
-                    let absolute_arg = if arg.starts_with(L!("/")) {
+                    let absolute_arg = if is_absolute(arg) {
                         arg.to_owned()
                     } else {
                         path_apply_working_directory(arg, &realpwd)

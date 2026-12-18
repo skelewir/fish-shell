@@ -720,7 +720,7 @@ pub fn env_init(paths: Option<&ConfigPaths>, no_config: bool) {
     let incoming_pwd_cstr = std::env::var_os("PWD");
     let incoming_pwd = incoming_pwd_cstr.map(osstr2wcstring).unwrap_or_default();
     if !incoming_pwd.is_empty()
-        && incoming_pwd.char_at(0) == '/'
+        && is_absolute(&incoming_pwd)
         && paths_are_same_file(&incoming_pwd, L!("."))
     {
         vars.set_one(L!("PWD"), global_exported_mode, incoming_pwd);

@@ -356,7 +356,7 @@ pub fn expand_tilde(input: &mut WString, vars: &dyn Environment) {
 pub fn replace_home_directory_with_tilde(s: impl Into<WString>, vars: &dyn Environment) -> WString {
     let mut result = s.into();
     // Only absolute paths get this treatment.
-    if result.starts_with(L!("/")) {
+    if is_absolute(&result) {
         let mut home_directory = L!("~").to_owned();
         expand_tilde(&mut home_directory, vars);
         // If we can't get a home directory, don't replace anything.
@@ -1548,7 +1548,7 @@ impl<'a, 'b, 'c> Expander<'a, 'b, 'c> {
             let for_cd = self.flags.is_cd_argument();
             let for_command = self.flags.executables_only();
             if (!for_cd && !for_command)
-                || path_to_expand.starts_with(L!("/"))
+                || is_absolute(&path_to_expand)
                 || path_to_expand.starts_with(L!("./"))
                 || path_to_expand.starts_with(L!("../"))
                 || (for_command && path_to_expand.contains('/'))

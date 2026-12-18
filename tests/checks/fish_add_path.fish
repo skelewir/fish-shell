@@ -42,22 +42,22 @@ echo $status
 set -l oldpwd $PWD
 cd $tmpdir
 fish_add_path -nv sbin .
-# CHECK: set fish_user_paths /{{.*}}/sbin /{{.*}} /{{.*}}/link /{{.*}}/bin
+# CHECK: set fish_user_paths {{(?:[A-Z]:)?}}/{{.*}}{{(?:[A-Z]:)?}}/sbin {{(?:[A-Z]:)?}}/{{.*}} {{(?:[A-Z]:)?}}/{{.*}}{{(?:[A-Z]:)?}}/link {{(?:[A-Z]:)?}}/{{.*}}{{(?:[A-Z]:)?}}/bin
 cd $oldpwd
 
 fish_add_path -a $tmpdir/sbin
 # Not printing anything because it's not verbose, the /sbin should be added at the end.
 string replace -- $tmpdir '' $fish_user_paths | string join ' '
-# CHECK: /link /bin /sbin
+# CHECK: {{(?:[A-Z]:)?}}/link {{(?:[A-Z]:)?}}/bin {{(?:[A-Z]:)?}}/sbin
 
 fish_add_path -m $tmpdir/sbin
 string replace -- $tmpdir '' $fish_user_paths | string join ' '
-# CHECK: /sbin /link /bin
+# CHECK: {{(?:[A-Z]:)?}}/sbin {{(?:[A-Z]:)?}}/link {{(?:[A-Z]:)?}}/bin
 
 set -l oldpath "$PATH"
 fish_add_path -nP $tmpdir/etc | string replace -- $tmpdir ''
 # Should print a set command to prepend /etc to $PATH, but not actually do it
-# CHECK: set -g PATH /etc{{.*}}
+# CHECK: set -g PATH {{(?:[A-Z]:)?}}/etc{{.*}}
 
 # Confirm that $PATH didn't change.
 test "$oldpath" = "$PATH"
@@ -65,9 +65,9 @@ or echo "PATH CHANGED!!!" >&2
 
 # See that moving multiple arguments removes the correct ones - #7776
 PATH=$tmpdir/{bin,etc,link,sbin} fish_add_path -nPpm $tmpdir/{link,sbin} | string replace -a $tmpdir ''
-# CHECK: set -g PATH /link /sbin /bin /etc
+# CHECK: set -g PATH {{(?:[A-Z]:)?}}/link {{(?:[A-Z]:)?}}/sbin {{(?:[A-Z]:)?}}/bin {{(?:[A-Z]:)?}}/etc
 
 # See that trying to add a path twice doesn't duplicate it
 PATH=$tmpdir/{bin,etc,link,sbin} fish_add_path -nPpm $tmpdir/sbin{,} | string replace -a $tmpdir ''
-# CHECK: set -g PATH /sbin /bin /etc /link
+# CHECK: set -g PATH {{(?:[A-Z]:)?}}/sbin {{(?:[A-Z]:)?}}/bin {{(?:[A-Z]:)?}}/etc {{(?:[A-Z]:)?}}/link
 exit 0

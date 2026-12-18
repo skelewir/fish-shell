@@ -10,7 +10,8 @@ function __fish_print_xdg_data_directories --description 'Print XDG data directo
         set data_dirs /usr/local/share/ /usr/share/
     end
 
-    for path in (string split : -- $data_home $data_dirs)
+    # $XDG_DATA_DIRS is a path variable, so it is already split. A drive like C: has a colon.
+    for path in $data_home $data_dirs
         if test -d $path
             echo $path
         end

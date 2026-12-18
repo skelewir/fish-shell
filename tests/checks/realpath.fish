@@ -12,7 +12,7 @@ set -l data_home_realpath (builtin realpath $XDG_DATA_HOME)
 if not builtin realpath /this/better/be/an/invalid/path
     echo first invalid path handled okay
     # CHECK: first invalid path handled okay
-    # CHECKERR: realpath: /this/better/be/an/invalid/path: {{No such file or directory \(os error 2\)|The system cannot find the path specified\. \(os error 3\)}}
+    # CHECKERR: realpath: {{(?:[A-Z]:)?}}/this/better/be/an/invalid/path: {{No such file or directory \(os error 2\)|The system cannot find the path specified\. \(os error 3\)}}
 end
 
 # A non-existent file relative to $PWD succeeds.
@@ -24,25 +24,25 @@ end
 
 # The simplest absolute path should undergo no transformation.
 builtin realpath /
-# CHECK: /
+# CHECK: {{(?:[A-Z]:)?}}/
 
 # The second simplest absolute path should undergo no transformation.
 builtin realpath /this-better-not-exist
-# CHECK: /this-better-not-exist
+# CHECK: {{(?:[A-Z]:)?}}/this-better-not-exist
 
 # Check that a pathological case is handled correctly (i.e., there is only one
 # leading slash).
 builtin realpath /../../x
-# CHECK: /x
+# CHECK: {{(?:[A-Z]:)?}}/x
 
 # Another pathological corner case. GNU realpath first strips trailing slashes
 # so that "/a//" is converted to "/a" before performing the real path
 # conversion. So, despite appearances, it considers "a" to be the last
 # component in that case.
 builtin realpath /abc/
-# CHECK: /abc
+# CHECK: {{(?:[A-Z]:)?}}/abc
 builtin realpath /def///
-# CHECK: /def
+# CHECK: {{(?:[A-Z]:)?}}/def
 
 # Verify `realpath .` when cwd is a deleted directory gives a no such file or dir error.
 if windows_native
@@ -109,7 +109,7 @@ else
 end
 # CHECK: relative path correctly handled
 
-test (builtin realpath -s /usr/bin/../) = /usr
+test (builtin realpath -s /usr/bin/../) = (path normalize /usr)
 or echo builtin realpath -s does not resolve .. or resolves symlink wrong
 
 # A nonexistent file relative to a valid symlink to a directory gets converted.
@@ -131,10 +131,10 @@ end
 # This is how GNU realpath -s behaves, and also e.g.
 # how bash normalizes its $PWD.
 builtin realpath -s ///bin
-# CHECK: /bin
+# CHECK: {{.*}}/bin
 
 builtin realpath -s //bin
-# CHECK: /bin
+# CHECK: {{.*}}/bin
 
 # A path with two symlinks, first to a directory, second to a file, is correctly resolved.
 if set -q nosymlinks
@@ -154,14 +154,14 @@ end
 # CHECK: fish-symlink/symlink_file handled correctly
 
 builtin realpath / /
-# CHECK: /
-# CHECK: /
+# CHECK: {{(?:[A-Z]:)?}}/
+# CHECK: {{(?:[A-Z]:)?}}/
 
 builtin realpath '' /tmp '' /dont-exist ''
 # CHECKERR: realpath: : empty path
-# CHECK: {{.*}}/tmp
+# CHECK: {{.*/tmp|[A-Z]:/.*}}
 # CHECKERR: realpath: : empty path
-# CHECK: /dont-exist
+# CHECK: {{(?:[A-Z]:)?}}/dont-exist
 # CHECKERR: realpath: : empty path
 
 exit 0

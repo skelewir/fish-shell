@@ -25,7 +25,7 @@ builtin $CMD1
 # Test implicit cd
 set CMD3 /usr/bin
 $CMD3 && echo $PWD
-#CHECK: /usr/bin
+#CHECK: {{.*}}/usr/bin
 
 # $status specifically is not valid, to avoid a common error
 # with `if $status`

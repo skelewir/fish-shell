@@ -318,10 +318,10 @@ path filter stuff/*
 
 path normalize /usr/bin//../../etc/fish
 # The "//" is squashed and the ".." components neutralize the components before
-# CHECK:  /etc/fish
+# CHECK:  {{.*}}/etc/fish
 path normalize /bin//bash
 # The "//" is squashed, but /bin isn't resolved even if your system links it to /usr/bin.
-# CHECK:  /bin/bash
+# CHECK:  {{.*}}/bin/bash
 
 # Paths with "-" get a "./":
 path normalize -- -/foo -foo/foo
@@ -359,7 +359,7 @@ string replace -r "^"(pwd -P | string escape --style=regex)'/' "" -- $path
 # CHECK: foo/bar
 
 path resolve /banana//terracota/terracota/booooo/../pie
-# CHECK: /banana/terracota/terracota/pie
+# CHECK: {{(?:[A-Z]:)?}}/banana/terracota/terracota/pie
 
 path sort --key=basename {def,abc}/{456,123,789,abc,def,0} | path sort --key=dirname -r
 # CHECK: def/0

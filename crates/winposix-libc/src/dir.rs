@@ -24,16 +24,12 @@ pub unsafe fn opendir(path: *const c_char) -> *mut DIR {
     if fd < 0 {
         return std::ptr::null_mut();
     }
-    let entries = if path::is_root(&path) {
-        drives()
-    } else {
-        match read_entries(fd::handle(fd).unwrap()) {
-            Ok(entries) => entries,
-            Err(err) => {
-                unsafe { fd::close(fd) };
-                errno::set(err);
-                return std::ptr::null_mut();
-            }
+    let entries = match read_entries(fd::handle(fd).unwrap()) {
+        Ok(entries) => entries,
+        Err(err) => {
+            unsafe { fd::close(fd) };
+            errno::set(err);
+            return std::ptr::null_mut();
         }
     };
     Box::into_raw(Box::new(DIR {
@@ -42,14 +38,6 @@ pub unsafe fn opendir(path: *const c_char) -> *mut DIR {
         pos: 0,
         current: unsafe { std::mem::zeroed() },
     }))
-}
-
-fn drives() -> Vec<(ino_t, u8, String)> {
-    let mask = unsafe { GetLogicalDrives() };
-    (0..26u8)
-        .filter(|i| mask & (1 << i) != 0)
-        .map(|i| (0, DT_DIR, char::from(b'a' + i).to_string()))
-        .collect()
 }
 
 fn read_entries(h: HANDLE) -> Result<Vec<(ino_t, u8, String)>, c_int> {
@@ -137,9 +125,6 @@ pub unsafe fn closedir(dir: *mut DIR) -> c_int {
 /// The path of an open directory or file, in fish's form.
 pub fn path_of_fd(fd: c_int) -> Result<String, c_int> {
     let h = fd::handle(fd).ok_or(EBADF)?;
-    if fd::with_info(fd, |info| info.is_root) {
-        return Ok("/".to_owned());
-    }
     let mut buf = vec![0u16; 32768];
     let len = unsafe { GetFinalPathNameByHandleW(h, buf.as_mut_ptr(), buf.len() as u32, 0) };
     if len == 0 || len as usize >= buf.len() {

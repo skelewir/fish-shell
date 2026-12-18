@@ -46,9 +46,9 @@ type -t realpath foobar
 # CHECKERR: type: Could not find {{.}}foobar{{.}}
 
 type -P test
-# CHECK: {{/.*}}test
+# CHECK: {{(?:[A-Z]:)?/.*}}test
 type -P ls
-# CHECK: {{/.*}}ls
+# CHECK: {{(?:[A-Z]:)?/.*}}ls
 
 type
 echo $status
