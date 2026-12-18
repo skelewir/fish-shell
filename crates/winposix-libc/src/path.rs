@@ -92,7 +92,14 @@ pub fn to_native(path: &str) -> String {
             Some(root) if !first.is_empty() && std::path::Path::new(root).join(first).exists() => {
                 root.clone() + "\\" + first + &tail
             }
-            _ => current_drive() + "\\" + rest.trim_end_matches(['/', '\\']).replace('/', "\\").as_str(),
+            _ => {
+                current_drive()
+                    + "\\"
+                    + rest
+                        .trim_end_matches(['/', '\\'])
+                        .replace('/', "\\")
+                        .as_str()
+            }
         },
     }
 }
@@ -156,7 +163,11 @@ pub fn from_native(path: &str) -> String {
         return path;
     }
     let tail = path[2..].trim_end_matches('/');
-    format!("{}:/{}", path[..1].to_ascii_uppercase(), tail.trim_start_matches('/'))
+    format!(
+        "{}:/{}",
+        path[..1].to_ascii_uppercase(),
+        tail.trim_start_matches('/')
+    )
 }
 
 /// Translate any path that fish accepts as input to the form that fish shows.
