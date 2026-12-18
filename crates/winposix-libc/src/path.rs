@@ -175,7 +175,8 @@ pub fn canonical(path: &str) -> String {
     let bytes = path.as_bytes();
     if has_drive(bytes) && !path.contains('\\') {
         // Already in our form; keep trailing slashes.
-        return path[..1].to_ascii_uppercase() + &path[1..];
+        let root = if path.len() == 2 { "/" } else { "" };
+        return path[..1].to_ascii_uppercase() + &path[1..] + root;
     }
     if bytes.first() == Some(&b'/') || path.contains('\\') {
         from_native(&to_native(path))

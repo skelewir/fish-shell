@@ -210,8 +210,11 @@ This needs Rust with the MSVC toolchain and Windows 10 version 1809 or later.
     cargo install --locked --path .
 
 The result is a standalone ``fish.exe``.
-The Unix tools that fish needs (see `Dependencies <#dependencies>`_) are not included.
-Put them in ``PATH``, for example from Git for Windows.
+It has small versions of the tools that fish's own functions use most
+(``basename``, ``cat``, ``cut``, ``date``, ``dirname``, ``head``, ``hostname``, ``ls``, ``mkdir``,
+``mktemp``, ``rm``, ``rmdir``, ``sort``, ``tail``, ``tee``, ``touch``, ``tr``, ``uname``, ``uniq``).
+fish uses them when ``PATH`` has no such command, or only the different one of Windows (``sort``).
+For full tools and ``sed``, ``awk``, ``find`` and ``grep``, put them in ``PATH``, for example from Git for Windows.
 
 How it works:
 

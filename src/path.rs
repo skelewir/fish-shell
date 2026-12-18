@@ -241,6 +241,8 @@ pub fn path_get_paths(cmd: &wstr, vars: &dyn Environment) -> Vec<WString> {
             paths.push(path);
         }
     }
+    #[cfg(windows)]
+    paths.extend(crate::tools::tool_path(cmd));
 
     paths
 }
@@ -289,6 +291,11 @@ fn path_get_path_core<S: AsRef<wstr>>(cmd: &wstr, pathsv: &[S]) -> GetPathResult
         append_path_component(&mut proposed_path, cmd);
         match test_path(&proposed_path) {
             Ok(()) => {
+                // fish's own tool replaces a different Windows program of the same name.
+                #[cfg(windows)]
+                if crate::tools::is_tool(cmd) && crate::tools::is_windows_program(&proposed_path) {
+                    continue;
+                }
                 // We found one.
                 return GetPathResult::new(None, proposed_path);
             }
@@ -303,6 +310,11 @@ fn path_get_path_core<S: AsRef<wstr>>(cmd: &wstr, pathsv: &[S]) -> GetPathResult
                 }
             }
         }
+    }
+    // On Windows, fish has small versions of some tools, see src/tools.rs.
+    #[cfg(windows)]
+    if let Some(path) = crate::tools::tool_path(cmd) {
+        return GetPathResult::new(None, path);
     }
     best
 }

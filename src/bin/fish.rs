@@ -362,6 +362,14 @@ fn main() {
         } else if p == Some("fish_indent") {
             return fish_indent::main();
         }
+        // fish runs its small tools as fish.exe with their name, see src/tools.rs.
+        #[cfg(windows)]
+        if let Some(tool) = p.and_then(|p| p.strip_suffix(".exe").or(Some(p))) {
+            if fish::tools::TOOLS.contains(&tool) {
+                let args: Vec<String> = env::args().skip(1).collect();
+                std::process::exit(fish::tools::run(tool, &args));
+            }
+        }
     }
     PROGRAM_NAME.set(L!("fish")).unwrap();
     if !cfg!(small_main_stack) {

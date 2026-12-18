@@ -37,6 +37,20 @@ impl File {
             .truncate(true)
             .open(path)
     }
+    pub fn create_new(path: impl AsRef<Path>) -> io::Result<Self> {
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(path)
+    }
+    pub fn set_modified(&self, time: SystemTime) -> io::Result<()> {
+        use std::os::windows::io::FromRawHandle as _;
+        let handle = fd::handle(self.0.as_raw_fd()).ok_or(io::ErrorKind::InvalidInput)?;
+        // Borrow the handle; the fd owns it.
+        let file = std::mem::ManuallyDrop::new(unsafe { std::fs::File::from_raw_handle(handle) });
+        file.set_modified(time)
+    }
     pub fn metadata(&self) -> io::Result<Metadata> {
         stat::stat_fd(self.0.as_raw_fd())
             .map(Metadata)
@@ -213,6 +227,19 @@ impl FileType {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Permissions(pub(crate) u32);
 
+impl Permissions {
+    pub fn readonly(&self) -> bool {
+        self.0 & 0o200 == 0
+    }
+    pub fn set_readonly(&mut self, readonly: bool) {
+        if readonly {
+            self.0 &= !0o222;
+        } else {
+            self.0 |= 0o200;
+        }
+    }
+}
+
 pub fn metadata(path: impl AsRef<Path>) -> io::Result<Metadata> {
     stat::stat_path(&path.as_ref().to_string_lossy(), true)
         .map(Metadata)
@@ -233,12 +260,6 @@ pub fn set_permissions(path: impl AsRef<Path>, permissions: Permissions) -> io::
 }
 
 pub fn canonicalize(path: impl AsRef<Path>) -> io::Result<PathBuf> {
-    let path = path.as_ref();
-    let s = path.to_string_lossy();
-    // Our root is not a native directory (`/../..` is `/` too).
-    if s.starts_with('/') && s.split('/').all(|c| matches!(c, "" | "." | "..")) {
-        return Ok("/".into());
-    }
     let res = std::fs::canonicalize(native(path))?;
     Ok(path::from_native(&res.to_string_lossy()).into())
 }
@@ -258,6 +279,35 @@ pub fn remove_dir_all(path: impl AsRef<Path>) -> io::Result<()> {
 
 pub fn create_dir_all(path: impl AsRef<Path>) -> io::Result<()> {
     std::fs::create_dir_all(native(path))
+}
+
+pub fn create_dir(path: impl AsRef<Path>) -> io::Result<()> {
+    std::fs::create_dir(native(path))
+}
+
+pub fn remove_dir(path: impl AsRef<Path>) -> io::Result<()> {
+    std::fs::remove_dir(native(path))
+}
+
+pub struct DirEntry(std::fs::DirEntry);
+
+impl DirEntry {
+    pub fn file_name(&self) -> std::ffi::OsString {
+        self.0.file_name()
+    }
+}
+
+pub struct ReadDir(std::fs::ReadDir);
+
+impl Iterator for ReadDir {
+    type Item = io::Result<DirEntry>;
+    fn next(&mut self) -> Option<Self::Item> {
+        Some(self.0.next()?.map(DirEntry))
+    }
+}
+
+pub fn read_dir(path: impl AsRef<Path>) -> io::Result<ReadDir> {
+    std::fs::read_dir(native(path)).map(ReadDir)
 }
 
 pub fn rename(from: impl AsRef<Path>, to: impl AsRef<Path>) -> io::Result<()> {

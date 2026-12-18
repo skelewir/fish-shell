@@ -79,6 +79,8 @@ pub mod threads;
 pub mod timer;
 pub mod tinyexpr;
 pub mod tokenizer;
+#[cfg(windows)]
+pub mod tools;
 pub mod topic_monitor;
 pub mod trace;
 pub mod tty_handoff;

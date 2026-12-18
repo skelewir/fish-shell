@@ -583,6 +583,8 @@ begin
     or echo No match for relative
     # CHECK: No match for relative
     complete -c tr | string length -q
+    # On Windows, fish has its own tr, so it is always found.
+    and not windows_native
     or echo Empty completions
     # CHECK: Empty completions
 end

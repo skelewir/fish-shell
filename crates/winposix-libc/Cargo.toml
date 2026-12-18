@@ -11,6 +11,7 @@ description = "The subset of POSIX libc that fish needs, on top of the Windows U
 libc.workspace = true
 windows-sys = { version = "0.61", features = [
   "Wdk_Storage_FileSystem",
+  "Wdk_System_SystemServices",
   "Win32_Foundation",
   "Win32_Security",
   "Win32_Storage_FileSystem",
@@ -21,6 +22,7 @@ windows-sys = { version = "0.61", features = [
   "Win32_System_Memory",
   "Win32_System_Pipes",
   "Win32_System_ProcessStatus",
+  "Win32_System_SystemInformation",
   "Win32_System_SystemServices",
   "Win32_System_Threading",
   "Win32_UI_Shell",

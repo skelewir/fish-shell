@@ -109,6 +109,44 @@ pub unsafe fn localtime_r(time: *const time_t, result: *mut tm) -> *mut tm {
     }
 }
 
+#[repr(C)]
+pub struct utsname {
+    pub sysname: [c_char; 65],
+    pub nodename: [c_char; 65],
+    pub release: [c_char; 65],
+    pub version: [c_char; 65],
+    pub machine: [c_char; 65],
+}
+
+pub unsafe fn uname(buf: *mut utsname) -> c_int {
+    use windows_sys::{
+        Wdk::System::SystemServices::RtlGetVersion,
+        Win32::System::SystemInformation::OSVERSIONINFOW,
+    };
+    let mut info: OSVERSIONINFOW = unsafe { std::mem::zeroed() };
+    info.dwOSVersionInfoSize = size_of::<OSVERSIONINFOW>() as u32;
+    // Unlike GetVersionEx, this does not depend on the manifest of the program.
+    unsafe { RtlGetVersion(&mut info) };
+    let host = std::env::var("COMPUTERNAME").unwrap_or_default();
+    let set = |field: &mut [c_char; 65], value: &str| {
+        let len = value.len().min(field.len() - 1);
+        for (dst, src) in field.iter_mut().zip(&value.as_bytes()[..len]) {
+            *dst = *src as c_char;
+        }
+        field[len] = 0;
+    };
+    let buf = unsafe { &mut *buf };
+    set(&mut buf.sysname, "Windows_NT");
+    set(&mut buf.nodename, &host);
+    set(
+        &mut buf.release,
+        &format!("{}.{}", info.dwMajorVersion, info.dwMinorVersion),
+    );
+    set(&mut buf.version, &info.dwBuildNumber.to_string());
+    set(&mut buf.machine, std::env::consts::ARCH);
+    0
+}
+
 /// Only supports _CS_PATH.
 pub unsafe fn confstr(_name: c_int, buf: *mut c_char, len: size_t) -> size_t {
     let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_owned());
