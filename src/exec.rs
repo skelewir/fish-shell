@@ -28,6 +28,7 @@ use crate::io::{
     BufferedOutputStream, FdOutputStream, IoBufferfill, IoChain, IoClose, IoMode, IoPipe,
     IoStreams, OutputStream, SeparatedBuffer, StringOutputStream,
 };
+use crate::native::trim_line_ending;
 use crate::nix::isatty;
 use crate::null_terminated_array::OwningNullTerminatedArray;
 use crate::parser::{Block, BlockId, BlockType, EvalRes, Parser, ParserEnvSetMode};
@@ -457,6 +458,11 @@ fn launch_process_nofork(vars: &EnvStack, p: &Process) -> ! {
 // we use fork(), we can call tcsetpgrp after the fork, before the exec, and avoid the race).
 #[cfg(have_posix_spawn)]
 fn can_use_posix_spawn_for_job(job: &Job, dup2s: &Dup2List) -> bool {
+    // Windows has no fork(). Its posix_spawn() does not have the limitations below.
+    if cfg!(windows) {
+        return true;
+    }
+
     // Is it globally disabled?
     if !use_posix_spawn() {
         return false;
@@ -1447,15 +1453,22 @@ fn populate_subshell_output(lst: &mut Vec<WString>, buffer: &SeparatedBuffer, sp
                 // If it's not found, just use the end.
                 let stop = stop.map_or(data.len(), |rel| cursor + rel);
                 // Stop now points at the first character we do not want to copy.
-                lst.push(bytes2wcstring(&data[cursor..stop]));
+                let line = &data[cursor..stop];
+                lst.push(bytes2wcstring(if hit_separator {
+                    trim_line_ending(line)
+                } else {
+                    line
+                }));
 
                 // If we hit a separator, skip over it; otherwise we're at the end.
                 cursor = stop + if hit_separator { 1 } else { 0 };
             }
         } else {
             // We're not splitting output, but we still want to trim off a trailing newline.
-            let trailing_newline = if data.last() == Some(&b'\n') { 1 } else { 0 };
-            lst.push(bytes2wcstring(&data[..data.len() - trailing_newline]));
+            lst.push(bytes2wcstring(match data.strip_suffix(b"\n") {
+                Some(data) => trim_line_ending(data),
+                None => data,
+            }));
         }
     }
 }

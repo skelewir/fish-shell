@@ -12,6 +12,11 @@ fish-widestring.workspace = true
 libc.workspace = true
 nix.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+fish-winposix-libc.workspace = true
+fish-winposix-nix.workspace = true
+fish-winposix-std.workspace = true
+
 [build-dependencies]
 fish-build-helper.workspace = true
 rsconf.workspace = true

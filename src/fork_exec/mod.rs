@@ -13,7 +13,8 @@ use libc::{SIGINT, SIGQUIT};
 /// Return true if at least one signal was set.
 pub fn blocked_signals_for_job(job: &Job, sigmask: &mut libc::sigset_t) -> bool {
     // Block some signals in background jobs for which job control is turned off (#6828).
-    if !job.is_foreground() && !job.wants_job_control() {
+    // On Windows, ctrl-c reaches all processes of the console, so job control doesn't help.
+    if !job.is_foreground() && (cfg!(windows) || !job.wants_job_control()) {
         unsafe {
             libc::sigaddset(sigmask, SIGINT);
             libc::sigaddset(sigmask, SIGQUIT);

@@ -3,6 +3,7 @@ use crate::{
     err_fmt,
     fds::BorrowedFdFile,
     io::OutputStream,
+    native::trim_line_ending,
     parse_constants::UNKNOWN_BUILTIN_ERR_MSG,
     parse_util::argument_is_help,
     parser::{BlockType, LoopStatus},
@@ -273,6 +274,11 @@ const BUILTIN_DATAS: &[BuiltinData] = &[
         name: L!("jobs"),
         func: jobs::jobs,
     },
+    #[cfg(windows)]
+    BuiltinData {
+        name: L!("kill"),
+        func: kill::kill,
+    },
     BuiltinData {
         name: L!("math"),
         func: math::math,
@@ -517,6 +523,8 @@ pub fn builtin_get_desc(name: &wstr) -> Option<&'static wstr> {
         _ if name == "history" => wgettext!("History of commands executed by user"),
         _ if name == "if" => wgettext!("Evaluate block if condition is true"),
         _ if name == "jobs" => wgettext!("Print currently running jobs"),
+        #[cfg(windows)]
+        _ if name == "kill" => wgettext!("Terminate processes"),
         _ if name == "math" => wgettext!("Evaluate math expressions"),
         _ if name == "not" => wgettext!("Negate exit status of job"),
         _ if name == "or" => wgettext!("Execute command if previous command failed"),
@@ -735,6 +743,7 @@ impl<'args> InputValue<'args> {
 /// A helper type for extracting arguments from either argv or stdin.
 pub struct Arguments<'args, 'iter> {
     split_behavior: SplitBehavior,
+    are_paths: bool,
     source: ArgvSource<'args, 'iter>,
 }
 
@@ -777,8 +786,15 @@ impl<'args, 'iter> Arguments<'args, 'iter> {
         };
         Arguments {
             split_behavior: SplitBehavior::Newline,
+            are_paths: false,
             source,
         }
+    }
+
+    /// Convert all arguments from native path syntax.
+    pub fn as_paths(mut self) -> Self {
+        self.are_paths = true;
+        self
     }
 
     pub fn with_split_behavior(mut self, split_behavior: SplitBehavior) -> Self {
@@ -845,7 +861,11 @@ impl<'args, 'iter> Arguments<'args, 'iter> {
             _ => unreachable!(),
         };
 
-        let parsed = bytes2wcstring(&buffer[..end]);
+        let mut line = &buffer[..end];
+        if want_newline {
+            line = trim_line_ending(line);
+        }
+        let parsed = bytes2wcstring(line);
         buffer.clear();
 
         Some(InputValue::new(Cow::Owned(parsed), want_newline))
@@ -861,10 +881,16 @@ impl<'args> Iterator for Arguments<'args, '_> {
     type Item = InputValue<'args>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        match &mut self.source {
+        let mut value = match &mut self.source {
             ArgvSource::Args { .. } => self.get_arg_argv(),
             ArgvSource::Stdin { .. } => self.get_arg_stdin(),
+        }?;
+        if self.are_paths {
+            if let Cow::Owned(path) = path_from_native(&value.arg) {
+                value.arg = Cow::Owned(path);
+            }
         }
+        Some(value)
     }
 }
 

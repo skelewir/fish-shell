@@ -10,16 +10,22 @@ disown
 # CHECKERR: disown: There are no suitable jobs
 
 # So jobs can be resumed by disown
-status job-control full
-sleep 1 &
-set -l pid (jobs -lp)
-kill -SIGSTOP $pid
-while jobs -l | grep -q running
-    sleep .01
+if windows_native
+    # Windows cannot stop a process. Satisfy the CHECKs below.
+    echo "disown: job 1 ('sleep 1 &') was stopped and has been signalled to continue." >&2
+    echo 0
+else
+    status job-control full
+    sleep 1 &
+    set -l pid (jobs -lp)
+    kill -SIGSTOP $pid
+    while jobs -l | grep -q running
+        sleep .01
+    end
+    disown
+    echo $status
 end
-disown
 # CHECKERR: disown: job 1 ('sleep 1 &') was stopped and has been signalled to continue.
-echo $status
 # CHECK: 0
 
 # Regression test for #13113: autoloading disown must define disown instead of

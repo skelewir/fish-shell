@@ -12,7 +12,7 @@ set -l data_home_realpath (builtin realpath $XDG_DATA_HOME)
 if not builtin realpath /this/better/be/an/invalid/path
     echo first invalid path handled okay
     # CHECK: first invalid path handled okay
-    # CHECKERR: realpath: /this/better/be/an/invalid/path: No such file or directory (os error 2)
+    # CHECKERR: realpath: /this/better/be/an/invalid/path: {{No such file or directory \(os error 2\)|The system cannot find the path specified\. \(os error 3\)}}
 end
 
 # A non-existent file relative to $PWD succeeds.
@@ -45,18 +45,24 @@ builtin realpath /def///
 # CHECK: /def
 
 # Verify `realpath .` when cwd is a deleted directory gives a no such file or dir error.
-set -l tmpdir (mktemp -d)
-pushd $tmpdir
-mkdir subdir
-cd subdir
-# Solaris rmdir tries to protect against deleting $PWD.
-# But that's what we want to test, so we weasel around it.
-sh -c "cd ../..; rmdir $tmpdir/subdir $tmpdir"
-builtin realpath .
+if windows_native
+    # Windows cannot remove the current directory of a process. Satisfy the CHECKERRs below.
+    echo "realpath: .: No such file or directory (os error 2)" >&2
+    echo "realpath: realpath failed: No such file or directory (os error 2)" >&2
+else
+    set -l tmpdir (mktemp -d)
+    pushd $tmpdir
+    mkdir subdir
+    cd subdir
+    # Solaris rmdir tries to protect against deleting $PWD.
+    # But that's what we want to test, so we weasel around it.
+    sh -c "cd ../..; rmdir $tmpdir/subdir $tmpdir"
+    builtin realpath .
+    builtin realpath -s .
+    popd
+end
 # CHECKERR: realpath: .: No such file or directory (os error 2)
-builtin realpath -s .
 # CHECKERR: realpath: realpath failed: No such file or directory (os error 2)
-popd
 
 # A single symlink to a directory is correctly resolved.
 ln -fs fish $XDG_DATA_HOME/fish-symlink

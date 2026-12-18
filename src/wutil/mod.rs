@@ -185,7 +185,10 @@ pub fn normalize_path(path: &wstr, allow_leading_double_slashes: bool) -> WStrin
     let mut numslashes = if leading_slashes > 0 { 1 } else { 0 };
     // If we do, prepend one or two leading slashes.
     // Yes, three+ slashes are collapsed to one. (!)
-    if allow_leading_double_slashes && leading_slashes == 2 {
+    // On Windows, they have a meaning (`//server/share`).
+    if (allow_leading_double_slashes || cfg!(windows) && new_comps.len() >= 2)
+        && leading_slashes == 2
+    {
         numslashes = 2;
     }
     for _ in 0..numslashes {

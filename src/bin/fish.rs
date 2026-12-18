@@ -17,6 +17,13 @@ along with this program; if not, write to the Free Software
 Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA
 */
 
+#[cfg(windows)]
+extern crate fish_winposix_libc as libc;
+#[cfg(windows)]
+extern crate fish_winposix_nix as nix;
+#[cfg(windows)]
+extern crate fish_winposix_std as std;
+
 use fish::{
     ast,
     builtins::{
@@ -548,7 +555,7 @@ fn throwing_main() -> i32 {
         }
         res = reader_read(parser, libc::STDIN_FILENO, &IoChain::new());
     } else {
-        let filename = &args[my_optind];
+        let filename: &wstr = &path_from_native(&args[my_optind]);
         let n = wcs2bytes(filename);
         let path = OsStr::from_bytes(&n);
         my_optind += 1;

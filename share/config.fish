@@ -65,7 +65,9 @@ function __fish_reconstruct_path -d "Update PATH when fish_user_paths changes" -
     # Deduplicate $fish_user_paths
     # This should help with people appending to it in config.fish
     set -l new_user_path
-    for path in (string split : -- $fish_user_paths)
+    # A path variable splits at colons, except for those of Windows drives.
+    set -l --path user_paths $fish_user_paths
+    for path in $user_paths
         if not contains -- $path $new_user_path
             set -a new_user_path $path
         end
@@ -88,7 +90,8 @@ function __fish_reconstruct_path -d "Update PATH when fish_user_paths changes" -
     if set -q fish_user_paths
         # Explicitly split on ":" because $fish_user_paths might not be a path variable,
         # but $PATH definitely is.
-        for x in (string split ":" -- $fish_user_paths[-1..1])
+        set -l --path user_paths $fish_user_paths[-1..1]
+        for x in $user_paths
             if set -l idx (contains --index -- $x $local_path)
                 set -e local_path[$idx]
             else

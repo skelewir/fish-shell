@@ -1,3 +1,6 @@
+#[cfg(windows)]
+extern crate fish_winposix_std as std;
+
 use std::{borrow::Cow, env, os::unix::ffi::OsStrExt as _, path::Path};
 
 pub fn env_var(name: &str) -> Option<String> {
@@ -102,8 +105,9 @@ pub fn target_os_is_bsd() -> bool {
     is_bsd
 }
 
+/// Native Windows shares most of the peculiarities (file names, `.exe`, missing limits).
 pub fn target_os_is_cygwin() -> bool {
-    target_os() == "cygwin"
+    matches!(target_os().as_str(), "cygwin" | "windows")
 }
 
 #[macro_export]

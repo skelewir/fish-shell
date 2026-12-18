@@ -217,6 +217,7 @@ fn path_check_executable(path: &wstr) -> Result<(), std::io::Error> {
 
 /// Return all the paths that match the given command.
 pub fn path_get_paths(cmd: &wstr, vars: &dyn Environment) -> Vec<WString> {
+    let cmd: &wstr = &path_from_native(cmd);
     flogf!(path, "path_get_paths('%s')", cmd);
     let mut paths = vec![];
 
@@ -245,6 +246,7 @@ pub fn path_get_paths(cmd: &wstr, vars: &dyn Environment) -> Vec<WString> {
 }
 
 fn path_get_path_core<S: AsRef<wstr>>(cmd: &wstr, pathsv: &[S]) -> GetPathResult {
+    let cmd: &wstr = &path_from_native(cmd);
     let noent_res = GetPathResult::new(Some(Errno::ENOENT), WString::new());
     // Test if the given path can be executed.
     // Return 0 on success, an errno value on failure.
@@ -332,6 +334,7 @@ pub fn path_get_cdpath(dir: &wstr, wd: &wstr, vars: &dyn Environment) -> Option<
 
 /// Returns the given directory with all CDPATH components applied.
 pub fn path_apply_cdpath(dir: &wstr, wd: &wstr, env_vars: &dyn Environment) -> Vec<WString> {
+    let dir: &wstr = &path_from_native(dir);
     let mut paths = vec![];
     if dir.chars().next() == Some('/') {
         // Absolute path.
@@ -385,6 +388,7 @@ pub fn path_apply_cdpath(dir: &wstr, wd: &wstr, env_vars: &dyn Environment) -> V
 pub fn path_as_implicit_cd(path: &wstr, wd: &wstr, vars: &dyn Environment) -> Option<WString> {
     let mut exp_path = path.to_owned();
     expand_tilde(&mut exp_path, vars);
+    let exp_path: &wstr = &path_from_native(&exp_path);
     if exp_path.starts_with(L!("/"))
         || exp_path.starts_with(L!("./"))
         || exp_path.starts_with(L!("../"))
@@ -393,7 +397,7 @@ pub fn path_as_implicit_cd(path: &wstr, wd: &wstr, vars: &dyn Environment) -> Op
     {
         // These paths can be implicit cd, so see if you cd to the path. Note that a single period
         // cannot (that's used for sourcing files anyways).
-        return path_get_cdpath(&exp_path, wd, vars);
+        return path_get_cdpath(exp_path, wd, vars);
     }
     None
 }
@@ -505,6 +509,7 @@ pub fn paths_are_same_file(path1: &wstr, path2: &wstr) -> bool {
 /// If the given path looks like it's relative to the working directory, then prepend that working
 /// directory. This operates on unescaped paths only (so a ~ means a literal ~).
 pub fn path_apply_working_directory(path: &wstr, working_directory: &wstr) -> WString {
+    let path: &wstr = &path_from_native(path);
     if path.is_empty() || working_directory.is_empty() {
         return path.to_owned();
     }
@@ -615,7 +620,12 @@ fn make_base_directory(xdg_var: &wstr, non_xdg_homepath: &wstr) -> BaseDirectory
         loop {
             break match create_dir(&path, 0o700, recursive) {
                 Ok(()) => Ok(Success::CreatedDir),
-                Err(e) if e.kind() == AlreadyExists && path.is_dir() => Ok(Success::AlreadyExists),
+                Err(e)
+                    if e.kind() == AlreadyExists
+                        && std::fs::metadata(&path).is_ok_and(|md| md.is_dir()) =>
+                {
+                    Ok(Success::AlreadyExists)
+                }
                 Err(e) if e.kind() == NotFound => {
                     recursive = true;
                     continue;

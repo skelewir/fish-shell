@@ -10,5 +10,9 @@ license.workspace = true
 nix = { workspace = true, features = ["feature", "fs"] }
 rand.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+fish-winposix-nix.workspace = true
+fish-winposix-std.workspace = true
+
 [lints]
 workspace = true

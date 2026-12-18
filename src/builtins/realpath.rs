@@ -74,6 +74,7 @@ pub fn realpath(parser: &mut Parser, streams: &mut IoStreams, args: &mut [&wstr]
     let mut had_error = false;
 
     for &arg in &args[optind..] {
+        let arg: &wstr = &path_from_native(arg);
         if !opts.no_symlinks {
             match wrealpath(arg) {
                 Ok(real_path) => {

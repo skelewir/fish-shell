@@ -2,6 +2,8 @@ function fish_update_completions --description "Update man-page based completion
     set -l detach false
     if test "$fish_update_completions_detach" = true
         set detach true
+        command -q (__fish_posix_shell)
+        or return 1
     end
     set -l python (__fish_anypython)
     or begin

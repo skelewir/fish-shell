@@ -110,20 +110,19 @@ impl BuiltinBind {
                 }
             }
             KeyNameStyle::RawEscapeSequence => {
+                // Named keys which stand for a character were canonicalized from that character.
+                let raw = |c| match c {
+                    key::ESCAPE => '\x1b',
+                    key::SPACE => ' ',
+                    c => c,
+                };
                 for (i, key) in seq.iter().enumerate() {
                     if key.modifiers == Modifiers::ALT {
                         out.push_utfstr(&char_to_symbol('\x1b', i == 0));
-                        out.push_utfstr(&char_to_symbol(
-                            if key.codepoint == key::ESCAPE {
-                                '\x1b'
-                            } else {
-                                key.codepoint
-                            },
-                            false,
-                        ));
+                        out.push_utfstr(&char_to_symbol(raw(key.codepoint), false));
                     } else {
                         assert!(key.modifiers.is_none());
-                        out.push_utfstr(&char_to_symbol(key.codepoint, i == 0));
+                        out.push_utfstr(&char_to_symbol(raw(key.codepoint), i == 0));
                     }
                 }
             }

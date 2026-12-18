@@ -32,7 +32,7 @@ jobs
 # Kill job 2; the next job should have job ID 4 because 3 is still in use (#6053).
 
 status job-control interactive
-command kill -9 $tokill[2]
+kill -9 $tokill[2]
 # Wait for the job to die - the signal needs to be delivered.
 wait $tokill[2] 2>/dev/null
 set -e tokill[2]
@@ -51,5 +51,5 @@ jobs
 status job-control interactive
 
 for pid in $tokill
-    command kill -9 $pid
+    kill -9 $pid
 end

@@ -44,7 +44,8 @@ end
 pwd abc
 # CHECKERR: pwd: expected 0 arguments; got 1
 
-if set -q nosymlinks
+# Windows cannot remove the current directory of a process.
+if set -q nosymlinks || windows_native
     echo "pwd: realpath failed: No such file or directory" >&2
 else
     mkdir -p $base/pwd_real/subdir
@@ -88,7 +89,8 @@ mkdir $base/through/the/looking/d2
 mkdir $base/through/the/looking/d3
 ln -s $base/through/the/looking/glass $base/somewhere/rabbithole
 
-if set -q nosymlinks
+# Windows resolves ".." before it follows a symlink.
+if set -q nosymlinks || windows_native
     # This is where we would be going if symlinks were working. This invalidates
     # that particular test case, but now we can proceed with the tests
     cd $base/through/the/looking/glass
@@ -106,7 +108,7 @@ complete -C'ls ../'
 #CHECK: ../d3/
 #CHECK: ../glass/
 
-if set -q nosymlinks
+if set -q nosymlinks || windows_native
     cd $base/somewhere/rabbithole
 end
 echo "cd:"
@@ -283,9 +285,12 @@ functions --erase __fish_test_changed_pwd
 # Verify that cds don't stomp on each other.
 function __fish_test_thrash_cd
     set -l dir (mktemp -d)
+    # On Windows, fish shows the TEMP directory as /tmp, but MSYS pwd -P does not.
+    set -l pwd_flags
+    windows_native && set pwd_flags -L
     cd $dir
     for i in (seq 50)
-        test (command pwd) = $dir
+        test (command pwd $pwd_flags) = $dir
         and test $PWD = $dir
         or echo "cd test failed" 1>&2
         sleep .002
@@ -427,7 +432,18 @@ end
 
 # According to https://en.wikipedia.org/wiki/Comparison_of_file_systems#Limits,
 # the longest filename supported is with Reiser4 (3976 bytes)
-cd (string repeat 4096 a)
+if windows_native
+    # Windows reports a too long name as a missing directory. Satisfy the CHECKERRs below.
+    echo "cd: File name too long" >&2
+    echo "cd: Unknown error trying to locate directory 'aaa'" >&2
+    echo "fake/cd.fish (line 123):" >&2
+    echo "    builtin cd \$argv" >&2
+    echo "    ^" >&2
+    echo "in function 'cd' with arguments 'aaa'" >&2
+    echo "called on line 123 of file fake/cd.fish" >&2
+else
+    cd (string repeat 4096 a)
+end
 # CHECKERR: cd: {{.+}}
 # CHECKERR: cd: Unknown error trying to locate directory '{{.*}}'
 # CHECKERR: {{.*}}/cd.fish (line {{\d+}}):

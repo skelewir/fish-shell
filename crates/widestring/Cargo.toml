@@ -11,5 +11,8 @@ libc.workspace = true
 unicode-width.workspace = true
 widestring.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+fish-winposix-std.workspace = true
+
 [lints]
 workspace = true

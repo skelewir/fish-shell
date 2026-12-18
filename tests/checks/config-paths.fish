@@ -1,5 +1,7 @@
 # RUN: %fish -d config | grep -v ^Debug.enabled.for.category
 # REQUIRES: %fish -d config -c '' 2>| grep 'Running out of build directory'
+# Windows shows native paths in this debug output.
+# REQUIRES: %fish -c "status buildinfo | not string match -q 'Target*-windows-*'"
 
 # CHECKERR: config: executable path: {{.*}}/fish
 # CHECKERR: config: Running out of build directory, using paths relative to $CARGO_MANIFEST_DIR ({{.*}})

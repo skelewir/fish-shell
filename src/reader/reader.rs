@@ -984,6 +984,11 @@ fn read_ni(parser: &mut Parser, fd: RawFd, io: &IoChain) -> Result<(), ErrorCode
     // Eagerly deallocate to save memory.
     drop(fd_contents);
 
+    // Git for Windows checks out scripts with native line endings.
+    if cfg!(windows) {
+        s = s.replace(L!("\r\n"), L!("\n"));
+    }
+
     // Swallow a BOM (issue #1518).
     if s.chars().next() == Some(UTF8_BOM_WCHAR) {
         s.remove(0);

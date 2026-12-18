@@ -11,6 +11,7 @@ rm $filename
 
 set -l filename (echo foo | psub --testing --fifo)
 test -p $filename
+or windows_native # Windows has no FIFOs, so psub uses a file.
 or echo 'psub is not a fifo' >&2
 # hack: the background write that psub performs may block
 # until someone opens the fifo for reading. So make sure we

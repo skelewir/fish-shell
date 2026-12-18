@@ -3366,6 +3366,7 @@ mod tests {
         // a path with a single quote
         std::fs::create_dir_all("test/autosuggest_test/4foo'bar").unwrap();
         // a path with a double quote
+        #[cfg(not(windows))]
         std::fs::create_dir_all("test/autosuggest_test/5foo\"bar").unwrap();
         // This is to ensure tilde expansion is handled. See the `cd ~/test_autosuggest_suggest_specia`
         // test below.
@@ -3420,9 +3421,12 @@ mod tests {
         perform_one_autosuggestion_cd_test!("cd test/autosuggest_test/4", "foo'bar/", &vars);
         perform_one_autosuggestion_cd_test!("cd \"test/autosuggest_test/4", "foo'bar/", &vars);
         perform_one_autosuggestion_cd_test!("cd 'test/autosuggest_test/4", "foo'bar/", &vars);
-        perform_one_autosuggestion_cd_test!("cd test/autosuggest_test/5", "foo\"bar/", &vars);
-        perform_one_autosuggestion_cd_test!("cd \"test/autosuggest_test/5", "foo\"bar/", &vars);
-        perform_one_autosuggestion_cd_test!("cd 'test/autosuggest_test/5", "foo\"bar/", &vars);
+        #[cfg(not(windows))]
+        {
+            perform_one_autosuggestion_cd_test!("cd test/autosuggest_test/5", "foo\"bar/", &vars);
+            perform_one_autosuggestion_cd_test!("cd \"test/autosuggest_test/5", "foo\"bar/", &vars);
+            perform_one_autosuggestion_cd_test!("cd 'test/autosuggest_test/5", "foo\"bar/", &vars);
+        }
 
         vars.parent
             .vars
@@ -3464,9 +3468,12 @@ mod tests {
         perform_one_autosuggestion_cd_test!("cd 4", "foo'bar/", &vars);
         perform_one_autosuggestion_cd_test!("cd \"4", "foo'bar/", &vars);
         perform_one_autosuggestion_cd_test!("cd '4", "foo'bar/", &vars);
-        perform_one_autosuggestion_cd_test!("cd 5", "foo\"bar/", &vars);
-        perform_one_autosuggestion_cd_test!("cd \"5", "foo\"bar/", &vars);
-        perform_one_autosuggestion_cd_test!("cd '5", "foo\"bar/", &vars);
+        #[cfg(not(windows))]
+        {
+            perform_one_autosuggestion_cd_test!("cd 5", "foo\"bar/", &vars);
+            perform_one_autosuggestion_cd_test!("cd \"5", "foo\"bar/", &vars);
+            perform_one_autosuggestion_cd_test!("cd '5", "foo\"bar/", &vars);
+        }
 
         // A single quote should defeat tilde expansion.
         perform_one_autosuggestion_cd_test!(

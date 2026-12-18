@@ -368,6 +368,7 @@ mod tests {
 
     #[test]
     #[allow(clippy::if_same_then_else)]
+    #[cfg_attr(windows, ignore = "needs mkfifo")]
     fn test_dir_iter() {
         let baditer = DirIter::new(L!("/definitely/not/a/valid/directory/for/sure"));
         assert!(baditer.is_err());

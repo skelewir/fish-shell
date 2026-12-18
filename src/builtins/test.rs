@@ -1274,6 +1274,7 @@ mod tests {
 
     #[test]
     #[serial]
+    #[cfg_attr(windows, ignore = "needs /bin/sh")]
     fn test_test_builtin() {
         test_init();
         test_test_brackets();

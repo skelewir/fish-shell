@@ -1,3 +1,8 @@
+#[cfg(windows)]
+extern crate fish_winposix_nix as nix;
+#[cfg(windows)]
+extern crate fish_winposix_std as std;
+
 use std::{
     ffi::OsString,
     fs::{File, OpenOptions},

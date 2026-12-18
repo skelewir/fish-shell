@@ -1,10 +1,9 @@
 use super::var::{ELECTRIC_VARIABLES, ElectricVar, is_read_only};
-use crate::env::{
-    EnvMode, EnvSetMode, EnvStackSetResult, EnvVar, EnvVarFlags, PATH_ARRAY_SEP, Statuses, VarTable,
-};
+use crate::env::{EnvMode, EnvSetMode, EnvStackSetResult, EnvVar, EnvVarFlags, Statuses, VarTable};
 use crate::env_universal_common::EnvUniversal;
 use crate::flog::flog;
 use crate::global_safety::RelaxedAtomicBool;
+use crate::native::split_path_list;
 use crate::null_terminated_array::OwningNullTerminatedArray;
 use crate::portable_atomic::AtomicU64;
 use crate::prelude::*;
@@ -36,7 +35,7 @@ pub static UVAR_SCOPE_IS_GLOBAL: RelaxedAtomicBool = RelaxedAtomicBool::new(fals
 pub fn colon_split<T: AsRef<wstr>>(val: &[T]) -> Vec<WString> {
     let mut split_val = Vec::new();
     for str in val.iter() {
-        split_val.extend(str.as_ref().split(PATH_ARRAY_SEP).map(|s| s.to_owned()));
+        split_val.extend(split_path_list(str.as_ref()));
     }
     split_val
 }

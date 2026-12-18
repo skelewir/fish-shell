@@ -750,6 +750,7 @@ mod tests {
 
     #[test]
     #[serial]
+    #[cfg_attr(windows, ignore = "needs /usr")]
     fn test_is_potential_path() {
         test_init();
         // Directories

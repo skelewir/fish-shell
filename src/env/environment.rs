@@ -641,7 +641,7 @@ pub fn env_init(paths: Option<&ConfigPaths>, no_config: bool) {
                 key,
                 global_mode,
                 maybe_path
-                    .map(|path| vec![osstr2wcstring(path)])
+                    .map(|path| vec![path_from_native(&osstr2wcstring(path)).into_owned()])
                     .unwrap_or_default(),
             );
         };

@@ -64,6 +64,7 @@ Windows
    instructions below.
 -  fish can also be installed on all versions of Windows using
    `Cygwin <https://cygwin.com/>`__ or `MSYS2 <https://github.com/Berrysoft/fish-msys2>`__.
+-  To use fish without one of these, see `Building for native Windows <#building-for-native-windows>`_.
 
 Building from source
 ~~~~~~~~~~~~~~~~~~~~
@@ -198,6 +199,40 @@ Here are the remaining advantages of a full installation, as currently done by C
   (also recorded in ``$PREFIX/share/pkgconfig/fish.pc``)
   which are used by some package managers to house third-party completions.
   Regardless of build system, fish uses ``$XDG_DATA_DIRS/{vendor_completion.d,vendor_conf.d,vendor_functions.d}``.
+
+Building for native Windows
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+This needs Rust with the MSVC toolchain and Windows 10 version 1809 or later.
+
+.. code:: shell
+
+    cargo install --locked --path .
+
+The result is a standalone ``fish.exe``.
+The Unix tools that fish needs (see `Dependencies <#dependencies>`_) are not included.
+Put them in ``PATH``, for example from Git for Windows.
+
+How it works:
+
+- ``crates/winposix-{libc,nix,std}`` replace the ``libc`` and ``nix`` crates and the Unix parts of ``std``.
+  They use the Universal CRT where possible, otherwise Win32.
+- Inside fish, ``C:\dir`` is ``/c/dir``. Both forms, and ``C:/dir``, are accepted.
+  ``src/native.rs`` converts paths that come from variables and other programs.
+- ``/tmp`` is the user's temporary directory.
+  ``/usr``, ``/bin`` and ``/etc`` are those of the MSYS tools in ``PATH`` (Git for Windows has them),
+  so ``/bin/sh`` works.
+- Native programs get Windows paths in their arguments and in path variables.
+  MSYS programs understand fish's paths, so they get them unchanged.
+- ``kill`` is a builtin, because other ``kill`` commands do not know the process IDs of fish.
+
+Limitations:
+
+- Jobs cannot be suspended (Ctrl-Z).
+- The terminal must be Windows Terminal or another Windows console.
+- ``kill`` can only terminate a process. Other signals have no effect on other processes.
+- There are no FIFOs, and ``ulimit`` and ``umask`` have no effect.
+- A directory cannot be removed while it is the current directory of fish.
 
 Contributing Changes to the Code
 --------------------------------

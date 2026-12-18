@@ -1,3 +1,10 @@
+#[cfg(windows)]
+extern crate fish_winposix_libc as libc;
+#[cfg(windows)]
+extern crate fish_winposix_nix as nix;
+#[cfg(windows)]
+extern crate fish_winposix_std as std;
+
 use fish_feature_flags::{FeatureFlag, feature_test};
 use fish_widestring::{
     ANY_CHAR, ANY_STRING, ANY_STRING_RECURSIVE, ASCII_MAX, BRACE_BEGIN, BRACE_END, BRACE_SEP,
@@ -1346,7 +1353,7 @@ impl<T> ScopedRefCell<T> {
 /// use std::io::prelude::*;
 /// use fish_common::ScopeGuard;
 ///
-/// let file = std::fs::File::create("/dev/null").unwrap();
+/// let file = std::io::sink();
 /// // Create a scope guard to write to the file when the scope expires.
 /// // To be able to still use the file, shadow `file` with the ScopeGuard itself.
 /// let mut file = ScopeGuard::new(file, |mut file| file.write_all(b"goodbye\n").unwrap());

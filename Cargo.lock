@@ -348,6 +348,9 @@ dependencies = [
  "fish-wgetopt",
  "fish-widecharwidth",
  "fish-widestring",
+ "fish-winposix-libc",
+ "fish-winposix-nix",
+ "fish-winposix-std",
  "fluent",
  "itertools",
  "libc",
@@ -373,6 +376,7 @@ dependencies = [
 name = "fish-build-helper"
 version = "0.0.0"
 dependencies = [
+ "fish-winposix-std",
  "rsconf",
 ]
 
@@ -399,6 +403,9 @@ dependencies = [
  "fish-build-helper",
  "fish-feature-flags",
  "fish-widestring",
+ "fish-winposix-libc",
+ "fish-winposix-nix",
+ "fish-winposix-std",
  "libc",
  "nix 0.31.3",
  "rsconf",
@@ -508,6 +515,8 @@ dependencies = [
 name = "fish-tempfile"
 version = "0.0.0"
 dependencies = [
+ "fish-winposix-nix",
+ "fish-winposix-std",
  "nix 0.31.3",
  "rand",
 ]
@@ -517,6 +526,8 @@ name = "fish-util"
 version = "0.0.0"
 dependencies = [
  "fish-widestring",
+ "fish-winposix-libc",
+ "fish-winposix-nix",
  "libc",
  "nix 0.31.3",
  "rand",
@@ -549,9 +560,35 @@ version = "0.0.0"
 name = "fish-widestring"
 version = "0.0.0"
 dependencies = [
+ "fish-winposix-std",
  "libc",
  "unicode-width",
  "widestring",
+]
+
+[[package]]
+name = "fish-winposix-libc"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "fish-winposix-nix"
+version = "0.0.0"
+dependencies = [
+ "bitflags",
+ "fish-winposix-libc",
+ "fish-winposix-std",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "fish-winposix-std"
+version = "0.0.0"
+dependencies = [
+ "fish-winposix-libc",
 ]
 
 [[package]]

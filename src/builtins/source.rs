@@ -66,7 +66,7 @@ pub fn source(parser: &mut Parser, streams: &mut IoStreams, args: &mut [&wstr]) 
 
         fd = opened_file.as_raw_fd();
 
-        func_filename = FilenameRef::new(args[optind].to_owned());
+        func_filename = FilenameRef::new(path_from_native(args[optind]).into_owned());
     }
 
     assert!(fd >= 0, "Should have a valid fd");

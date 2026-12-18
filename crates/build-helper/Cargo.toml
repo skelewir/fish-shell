@@ -9,5 +9,8 @@ license.workspace = true
 [dependencies]
 rsconf.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+fish-winposix-std.workspace = true
+
 [lints]
 workspace = true

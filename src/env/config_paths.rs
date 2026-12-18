@@ -86,6 +86,10 @@ impl ConfigPaths {
                         );
                         return default_layout(p.parent());
                     };
+                    // Our build directory is stored without the prefix that canonicalize() adds.
+                    #[cfg(windows)]
+                    let exec_path =
+                        PathBuf::from(exec_path.to_string_lossy().trim_start_matches(r"\\?\"));
                     exec_path
                 }
                 LookUpInPath => {

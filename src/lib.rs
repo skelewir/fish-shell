@@ -4,6 +4,13 @@
     allow(unused_features)
 )]
 
+#[cfg(windows)]
+extern crate fish_winposix_libc as libc;
+#[cfg(windows)]
+pub extern crate fish_winposix_nix as nix;
+#[cfg(windows)]
+extern crate fish_winposix_std as std;
+
 pub const BUILD_VERSION: &str = env!("FISH_BUILD_VERSION");
 
 #[macro_use]
@@ -41,6 +48,8 @@ pub mod key;
 pub mod kill;
 pub mod locale;
 pub mod localization;
+pub mod native;
+#[cfg(not(windows))]
 pub mod nix;
 pub mod null_terminated_array;
 pub mod operation_context;

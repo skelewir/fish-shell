@@ -1523,7 +1523,9 @@ impl<'a, 'b, 'c> Expander<'a, 'b, 'c> {
             // skip_wildcards is set, we stomped wildcards in remove_internal_separator above, so
             // there actually aren't any.
             //
-            // So we're going to treat this input as a file path. Compute the "working directories",
+            // So we're going to treat this input as a file path.
+            let path_to_expand = path_from_native(&path_to_expand);
+            // Compute the "working directories",
             // which may be CDPATH if the special flag is set.
             let working_dir = self.ctx.vars().get_pwd_slash();
             let mut effective_working_dirs = vec![];

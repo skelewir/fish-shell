@@ -4,6 +4,9 @@
 //!   - wstr: a string slice without a nul terminator. Like `&str` but wide chars.
 //!   - WString: an owning string without a nul terminator. Like `String` but wide chars.
 
+#[cfg(windows)]
+extern crate fish_winposix_std as std;
+
 pub mod word_char;
 
 use std::{

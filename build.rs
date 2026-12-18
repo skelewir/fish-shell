@@ -3,6 +3,7 @@ use fish_build_helper::{
     workspace_root,
 };
 use rsconf::Target;
+#[cfg(not(windows))]
 use std::path::{Path, PathBuf};
 
 fn main() {
@@ -19,14 +20,14 @@ fn main() {
         "FISH_RESOLVED_BUILD_DIR",
         // If set by CMake, this might include symlinks. Since we want to compare this to the
         // dir fish is executed in we need to canonicalize it.
-        fish_build_dir().canonicalize().unwrap().to_str().unwrap(),
+        without_verbatim_prefix(fish_build_dir().canonicalize().unwrap().to_str().unwrap()),
     );
 
     // We need to canonicalize (i.e. realpath) the manifest dir because we want to be able to
     // compare it directly as a string at runtime.
     rsconf::set_env_value(
         "CARGO_MANIFEST_DIR",
-        workspace_root().canonicalize().unwrap().to_str().unwrap(),
+        without_verbatim_prefix(workspace_root().canonicalize().unwrap().to_str().unwrap()),
     );
 
     // Some build info
@@ -45,6 +46,15 @@ fn main() {
     // Keep verbose mode on until we've ironed out rust build script stuff
     target.set_verbose(true);
     detect_cfgs(&mut target);
+
+    // The default is 1 MiB, which is not enough for MAX_EVAL_DEPTH etc.
+    if target_os() == "windows" {
+        if env_var("CARGO_CFG_TARGET_ENV").as_deref() == Some("msvc") {
+            println!("cargo:rustc-link-arg-bins=/STACK:8388608");
+        } else {
+            println!("cargo:rustc-link-arg-bins=-Wl,--stack,8388608");
+        }
+    }
 
     #[cfg(all(target_env = "gnu", target_feature = "crt-static"))]
     compile_error!(
@@ -86,6 +96,8 @@ fn detect_cfgs(target: &mut Target) {
                 //
                 // Android is broken for unclear reasons
                 false
+            } else if target_os() == "windows" {
+                true // fish-winposix-libc
             } else {
                 target.has_header("spawn.h")
             }
@@ -187,8 +199,30 @@ fn setup_paths() {
     });
 }
 
+/// On Windows, canonicalize() adds this prefix, which disables the support for forward slashes.
+fn without_verbatim_prefix(path: &str) -> &str {
+    path.trim_start_matches(r"\\?\")
+}
+
 fn get_version() -> String {
     use std::process::Command;
+    // Same as the script below.
+    #[cfg(windows)]
+    {
+        let version = env_var("CARGO_PKG_VERSION").unwrap();
+        let described = Command::new("git")
+            .args(["describe", "--always", "--dirty"])
+            .output()
+            .ok()
+            .filter(|output| output.status.success())
+            .map(|output| String::from_utf8(output.stdout).unwrap().trim().to_owned());
+        match described {
+            Some(described) if described.starts_with(&version) => described,
+            Some(described) => format!("{version}-g{described}"),
+            None => version,
+        }
+    }
+    #[cfg(not(windows))]
     String::from_utf8(
         Command::new("build_tools/git_version_gen.sh")
             .output()

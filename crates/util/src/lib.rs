@@ -1,5 +1,10 @@
 //! Generic utilities library.
 
+#[cfg(windows)]
+extern crate fish_winposix_libc as libc;
+#[cfg(windows)]
+extern crate fish_winposix_nix as nix;
+
 use fish_widestring::prelude::*;
 use nix::errno::Errno;
 use rand::{SeedableRng as _, rngs::SmallRng};

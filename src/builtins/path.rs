@@ -25,7 +25,7 @@ fn arguments<'iter, 'args>(
     optind: &'iter mut usize,
     streams: &mut IoStreams,
 ) -> Arguments<'args, 'iter> {
-    Arguments::new(args, optind, streams, PATH_CHUNK_SIZE)
+    Arguments::new(args, optind, streams, PATH_CHUNK_SIZE).as_paths()
 }
 
 #[derive(Copy, Clone, Default)]

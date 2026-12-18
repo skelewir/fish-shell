@@ -1398,6 +1398,7 @@ mod tests {
 
     #[test]
     #[serial]
+    #[cfg_attr(windows, ignore = "needs Unix tools in the default $PATH")]
     fn test_highlighting() {
         test_init();
         let TestParser {

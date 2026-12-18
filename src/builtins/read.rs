@@ -8,6 +8,7 @@ use crate::{
     err_fmt, err_str,
     history::{HistoryId, MemoryHistoryId},
     input::{DecodeState, InvalidPolicy, decode_utf8},
+    native::trim_line_ending,
     nix::isatty,
     parse_execution::varname_error,
     parser::ParserEnvSetMode,
@@ -350,6 +351,9 @@ fn read_in_chunks(fd: RawFd, buff: &mut WString, split_null: bool, do_seek: bool
                     return Err(STATUS_CMD_ERROR);
                 }
             }
+            if !split_null {
+                narrow_buff.truncate(trim_line_ending(&narrow_buff).len());
+            }
             finished = true;
         } else if narrow_buff.len() > READ_BYTE_LIMIT.load(Ordering::Relaxed) {
             exit_res = Err(STATUS_READ_TOO_MUCH);
@@ -416,6 +420,9 @@ fn read_one_char_at_a_time(
         };
         if res == if split_null { '\0' } else { '\n' } {
             buff.pop();
+            if !split_null {
+                buff.truncate(trim_line_ending(buff.as_char_slice()).len());
+            }
             break;
         }
         if let Some(nchars) = nchars.map(usize::from) {

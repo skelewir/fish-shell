@@ -14,7 +14,7 @@ fish_indent -w
 #CHECKERR: {{^}} $ fish -w foo.fish
 
 fish_indent -w nonexistent
-#CHECKERR: Opening "nonexistent" failed: No such file or directory (os error {{\d+}})
+#CHECKERR: Opening "nonexistent" failed: {{No such file or directory|The system cannot find the file specified.}} (os error {{\d+}})
 
 echo 'echo foo \\
 | cat' | $fish_indent
