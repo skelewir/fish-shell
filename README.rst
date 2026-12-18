@@ -218,7 +218,8 @@ For full tools and ``sed``, ``awk``, ``find`` and ``grep``, put them in ``PATH``
 
 With the ``busybox`` feature, fish has all the applets of busybox-w32 built in, in place of the small tools.
 This needs clang, ``llvm-lib`` and ``llvm-rc`` (from LLVM) in ``PATH``,
-and a busybox-w32 source tree with the MSVC build files (``msvc/``):
+and a busybox-w32 source tree with the MSVC build files (``msvc/``), such as the ``msvc`` branch of
+https://github.com/skelewir/busybox-w32:
 
 .. code:: shell
 
